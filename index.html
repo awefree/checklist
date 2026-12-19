@@ -132,6 +132,11 @@
                 margin-right: 8px; font-weight: bold; font-size: 1rem; background: #33406a; color: #eee; }
   .subed .x { -webkit-flex: none; flex: none; width: 44px; height: 42px; border: none; border-radius: 8px; margin-left: 8px;
               background: #444c63; color: #fff; font-size: 1.2rem; }
+  .subswrow { margin: -2px 0 8px 52px; }
+  .subsw { border: 1px solid #4a557a; background: transparent; color: #98a2c0; border-radius: 8px; padding: 5px 10px; font-size: 0.85rem; }
+  .subsw.has { color: #bfe3c0; border-color: #4f7a52; }
+  .subsw.open { background: #24345f; }
+  .subchips { margin: -4px 0 10px 52px; padding: 6px 8px; background: #16213e; border-radius: 8px; }
   .advbar { display: -webkit-flex; display: flex; margin: 18px 0 4px; }
   .advbar .pbtn { -webkit-flex: 1; flex: 1; }
   .swbig { border: 3px solid transparent; border-radius: 14px; padding: 16px 20px; margin: 6px 8px 6px 0; font-size: 1.2rem;
@@ -225,7 +230,7 @@
   function newItem(text, once) {
     return { id: uid(), text: text, hidden: false, who: '', once: !!once, done: 0, subs: [], sw: [], nb: false };
   }
-  function newSub(text) { return { id: uid(), text: text, who: '', done: 0 }; }
+  function newSub(text) { return { id: uid(), text: text, who: '', done: 0, sw: [] }; }
 
   function migrate() {
     var st = { app: 'checklist', v: 2, lists: [], trash: [], lastReset: {}, slept: {}, activeId: null };
@@ -276,6 +281,7 @@
     }
     for (i = 0; i < s.lists.length; i++) for (j = 0; j < s.lists[i].items.length; j++) {
       var it = s.lists[i].items[j]; it.sw = fix(it.sw || []);
+      for (var q = 0; q < (it.subs || []).length; q++) it.subs[q].sw = fix(it.subs[q].sw || []);
     }
     for (k in s.weekdays) if (s.weekdays.hasOwnProperty(k)) s.weekdays[k] = fix(s.weekdays[k]);
     for (k in s.plans) if (s.plans.hasOwnProperty(k)) s.plans[k] = fix(s.plans[k]);
@@ -292,6 +298,7 @@
       for (var j = 0; j < l.items.length; j++) {
         var it = l.items[j];
         it.subs = it.subs || []; it.sw = it.sw || []; it.nb = !!it.nb; it.who = it.who || '';
+        for (var q = 0; q < it.subs.length; q++) it.subs[q].sw = it.subs[q].sw || [];
       }
     }
     mergeSwitches(s);
@@ -414,9 +421,17 @@
     for (var i = 0; i < state.switches.length; i++) if (state.switches[i].id === id) return state.switches[i];
     return null;
   }
+  // the sub-items that show today (each can have its own switches)
+  function visSubs(it) {
+    if (!it.subs || !it.subs.length) return [];
+    var on = switchesOn(), out = [];
+    for (var i = 0; i < it.subs.length; i++) if (itemOn(it.subs[i], on)) out.push(it.subs[i]);
+    return out;
+  }
   function isDone(it) {
-    if (it.subs && it.subs.length) {
-      for (var i = 0; i < it.subs.length; i++) if (!it.subs[i].done) return false;
+    var vs = visSubs(it);
+    if (vs.length) {
+      for (var i = 0; i < vs.length; i++) if (!vs[i].done) return false;
       return true;
     }
     return !!it.done;
@@ -584,7 +599,7 @@
   function groupEl(entry, l) {
     var it = entry.it, src = entry.src, g = document.createElement('div');
     g.className = 'group';
-    var hasSubs = it.subs.length > 0, done = isDone(it);
+    var subs = visSubs(it), hasSubs = subs.length > 0, done = isDone(it);
     var d = document.createElement('div');
     d.className = 'item' + (done ? ' checked' : '') + (hasSubs ? ' parent' : '');
     d.style.margin = (l.space * 0.5) + 'em 0 ' + (hasSubs ? '0' : (l.space * 0.5) + 'em');
@@ -592,8 +607,8 @@
     var b = badgeEl(it.who); if (b) d.appendChild(b);
     var tx = document.createElement('span'); tx.className = 'txt'; tx.textContent = it.text;
     if (hasSubs) {
-      var n = 0; for (var i = 0; i < it.subs.length; i++) if (it.subs[i].done) n++;
-      var c = document.createElement('span'); c.className = 'count'; c.textContent = n + '/' + it.subs.length; tx.appendChild(c);
+      var n = 0; for (var i = 0; i < subs.length; i++) if (subs[i].done) n++;
+      var c = document.createElement('span'); c.className = 'count'; c.textContent = n + '/' + subs.length; tx.appendChild(c);
     }
     if (it.once) { var o = document.createElement('span'); o.className = 'once'; o.textContent = 'one-time'; tx.appendChild(o); }
     if (entry.ahead) { var a = document.createElement('span'); a.className = 'once'; a.textContent = '\u263E ' + src.name; tx.appendChild(a); }
@@ -601,10 +616,10 @@
     if (!hasSubs) d.onclick = function () { toggle(src, it.id, null); };
     g.appendChild(d);
     if (hasSubs) {
-      it.subs.forEach(function (s, idx) {
+      subs.forEach(function (s, idx) {
         var r = document.createElement('div');
         r.className = 'item sub' + (s.done ? ' checked' : '');
-        r.style.margin = (l.space * 0.3) + 'em 0 ' + (idx === it.subs.length - 1 ? (l.space * 0.5) + 'em' : '0');
+        r.style.margin = (l.space * 0.3) + 'em 0 ' + (idx === subs.length - 1 ? (l.space * 0.5) + 'em' : '0');
         var sb = document.createElement('span'); sb.className = 'box'; r.appendChild(sb);
         var bb = badgeEl(s.who); if (bb) r.appendChild(bb);
         var st = document.createElement('span'); st.className = 'txt'; st.textContent = s.text; r.appendChild(st);
@@ -627,7 +642,7 @@
       var s = it.subs[j];
       prev = s.done; s.done = prev ? 0 : t; nowDone = !!s.done; label = s.text;
     } else {
-      if (it.subs.length) return;
+      if (visSubs(it).length) return;
       prev = it.done; it.done = prev ? 0 : t; nowDone = !!it.done; label = it.text;
     }
     lastToggle = t;
@@ -748,12 +763,12 @@
      Settings panel
      ========================================================= */
   var view = 'main', viewArg = null, lastView = 'main', advOpen = false;
-  var editingId = null, editReturnScroll = 0, movingId = null;
+  var editingId = null, editReturnScroll = 0, movingId = null, subSwOpen = null;
   var draft = blankDraft();
   function blankDraft() { return { text: '', who: '', once: false, sw: [], nb: false }; }
 
   function startEditing(id) {
-    editingId = id;
+    editingId = id; subSwOpen = null;
     renderPanel();
     if ($('colL')) $('colL').scrollTop = 0;
   }
@@ -955,7 +970,29 @@
           toTrash({ kind: 'sub', sub: clone(s), parentId: editing.id, parentText: editing.text, listId: l.id, listName: l.name, index: idx });
           editing.subs.splice(idx, 1); changed(); renderPanel();
         } });
+        s.sw = s.sw || [];
+        var names = swNames(s.sw), open = subSwOpen === s.id;
+        var swb = el('button', { cls: 'subsw' + (s.sw.length ? ' has' : '') + (open ? ' open' : ''),
+          text: (names.length ? names.join(', ') : 'Every day') + (open ? ' \u25B4' : ' \u25BE'),
+          onclick: function () { subSwOpen = open ? null : s.id; renderPanel(); } });
         box.appendChild(el('div', { cls: 'subed' }, [cyc, sIn, x]));
+        box.appendChild(el('div', { cls: 'subswrow' }, [swb]));
+        if (open) {
+          var chips = el('div', { cls: 'subchips' });
+          chips.appendChild(el('button', { cls: 'seg' + (!s.sw.length ? ' sel' : ''), text: 'Every day',
+            onclick: function () { s.sw = []; changed(); renderPanel(); } }));
+          state.switches.forEach(function (w) {
+            var has = s.sw.indexOf(w.id) >= 0;
+            chips.appendChild(el('button', { cls: 'seg' + (has ? ' sel swOn' : ''), text: w.name, onclick: function () {
+              var k = s.sw.indexOf(w.id); if (k >= 0) s.sw.splice(k, 1); else s.sw.push(w.id);
+              changed(); renderPanel();
+            } }));
+          });
+          chips.appendChild(newSwitchTile('seg', true, function (w) {
+            if (s.sw.indexOf(w.id) < 0) s.sw.push(w.id); changed(); renderPanel();
+          }));
+          box.appendChild(chips);
+        }
       });
       var subIn = el('input', { type: 'text', placeholder: 'New sub-item\u2026' });
       var addSub = function () {
@@ -966,7 +1003,7 @@
         if (again) again.focus();
       };
       box.appendChild(el('div', { cls: 'subed' }, [subIn, el('button', { cls: 'pbtn small', text: '+ Add', style: 'margin-left:8px', onclick: addSub })]));
-      box.appendChild(el('div', { cls: 'note', text: 'The round button sets a badge on a sub-item (tap to cycle).' }));
+      box.appendChild(el('div', { cls: 'note', text: 'The round button sets a badge on a sub-item (tap to cycle). The button under each sub-item picks which days it shows: it only shows when \u201c' + editing.text + '\u201d shows and its own switch is on.' }));
 
       box.appendChild(el('div', { style: 'margin-top:6px' }, [
         btn('\u2713 Done editing', 'green', function () { stopEditing(); }),
@@ -1203,6 +1240,8 @@
     for (i = state.switches.length - 1; i >= 0; i--) if (state.switches[i].id === id) state.switches.splice(i, 1);
     for (i = 0; i < state.lists.length; i++) for (j = 0; j < state.lists[i].items.length; j++) {
       var sw = state.lists[i].items[j].sw, x = sw.indexOf(id); if (x >= 0) sw.splice(x, 1);
+      var subs = state.lists[i].items[j].subs;
+      for (var q = 0; q < subs.length; q++) { var ss = subs[q].sw || [], y2 = ss.indexOf(id); if (y2 >= 0) ss.splice(y2, 1); }
     }
     for (k in state.weekdays) if (state.weekdays.hasOwnProperty(k)) { var w = state.weekdays[k], y = w.indexOf(id); if (y >= 0) w.splice(y, 1); }
     for (k in state.plans) if (state.plans.hasOwnProperty(k)) { var p = state.plans[k], z = p.indexOf(id); if (z >= 0) p.splice(z, 1); }
@@ -1328,7 +1367,10 @@
         out += '- ' + (it.who ? '[' + it.who + '] ' : '') + it.text +
                (sw.length ? '  {' + sw.join(', ') + '}' : '') +
                (it.nb ? '  (night-before)' : '') + (it.once ? '  (one-time)' : '') + (it.hidden ? '  (hidden)' : '') + '\n';
-        it.subs.forEach(function (s) { out += '    - ' + (s.who ? '[' + s.who + '] ' : '') + s.text + '\n'; });
+        it.subs.forEach(function (s) {
+          var ssw = swNames(s.sw || []);
+          out += '    - ' + (s.who ? '[' + s.who + '] ' : '') + s.text + (ssw.length ? '  {' + ssw.join(', ') + '}' : '') + '\n';
+        });
       });
     });
     var data = { app: 'checklist', v: 3, savedAt: now(), lists: state.lists, trash: state.trash,
