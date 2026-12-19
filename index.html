@@ -135,6 +135,14 @@
   .swbig { border: 3px solid transparent; border-radius: 14px; padding: 16px 20px; margin: 6px 8px 6px 0; font-size: 1.2rem;
            background: #33406a; color: #cfd3e3; min-width: 120px; }
   .swbig.on { background: #2e7d32; color: #fff; border-color: #a5d6a7; }
+  .swbig.new { border: 3px dashed #5a6a9c; background: transparent; color: #aab6dd; }
+  .typein { display: inline-block; vertical-align: middle; white-space: nowrap; margin: 6px 8px 6px 0; }
+  #pbody .typein input[type=text] { width: 190px; display: inline-block; vertical-align: middle; border: 3px dashed #7d8fc7;
+                                     border-radius: 12px; padding: 12px 12px; font-size: 18px; }
+  #pbody .typein.smallin input[type=text] { width: 160px; border-radius: 10px; padding: 8px 10px; font-size: 16px; border-width: 2px; }
+  .typein .ok { vertical-align: middle; margin-left: 6px; border: none; border-radius: 10px; background: #4caf50; color: #fff;
+                font-size: 1.2rem; padding: 12px 16px; }
+  .typein.smallin .ok { padding: 8px 12px; font-size: 1rem; }
   .swrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; background: #1d2a4d;
            border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
   .swrow .sp { -webkit-flex: 1; flex: 1; font-size: 1.05rem; padding-left: 6px; }
@@ -830,21 +838,34 @@
     mainView(b, l);
   }
 
-  function newSwitchPrompt() {
-    var name = prompt('Name for the new switch (like \u201cErrands\u201d or \u201cN school\u201d):', '');
+  // Makes a switch with this name, or returns the one that already has it.
+  function makeSwitch(name) {
+    name = String(name || '').replace(/^\s+|\s+$/g, '');
     if (!name) return null;
-    name = name.replace(/^\s+|\s+$/g, '');
-    if (!name) return null;
-    for (var i = 0; i < state.switches.length; i++) {
-      if (swKey(state.switches[i].name) === swKey(name)) {
-        alert('There\u2019s already a switch called \u201c' + state.switches[i].name + '\u201d, so that one is used.');
-        return state.switches[i];
-      }
-    }
+    for (var i = 0; i < state.switches.length; i++) if (swKey(state.switches[i].name) === swKey(name)) return state.switches[i];
     var s = { id: uid(), name: name };
     state.switches.push(s);
     save();
     return s;
+  }
+  // A "+ New switch" button that turns into a box you type the name into, right where it is.
+  function newSwitchTile(btnCls, small, onMade) {
+    var wrap = el('span');
+    var b = el('button', { cls: btnCls, text: '+ New switch', onclick: function () {
+      var inp = el('input', { type: 'text', placeholder: 'Type a name' });
+      function finish() {
+        var sw = makeSwitch(inp.value);
+        if (sw) onMade(sw); else renderPanel();
+      }
+      inp.onkeydown = function (e) { if (e.keyCode === 13) { e.preventDefault(); finish(); } };
+      var ok = el('button', { cls: 'ok', text: '\u2713 Add', onclick: finish });
+      wrap.innerHTML = '';
+      wrap.className = 'typein' + (small ? ' smallin' : '');
+      wrap.appendChild(inp); wrap.appendChild(ok);
+      inp.focus();
+    } });
+    wrap.appendChild(b);
+    return wrap;
   }
 
   function swNames(ids) {
@@ -896,11 +917,11 @@
         if (k >= 0) cur.sw.splice(k, 1); else cur.sw.push(s.id);
       }) }));
     });
-    swRow.appendChild(el('button', { cls: 'seg', text: '+ New switch', onclick: function () {
-      var s = newSwitchPrompt(); if (!s) return;
+    swRow.appendChild(newSwitchTile('seg', true, function (s) {
       if (cur.sw.indexOf(s.id) < 0) cur.sw.push(s.id);
-      if (editing) changed(); renderPanel();
-    } }));
+      if (editing) changed(); else render();
+      renderPanel();
+    }));
     box.appendChild(swRow);
     box.appendChild(el('div', { cls: 'note', text: cur.sw.length
       ? 'Only shows on days when ' + swNames(cur.sw).join(' or ') + ' is switched on in the Plan.'
@@ -973,6 +994,16 @@
     }
     L.appendChild(box);
 
+    /* --- Reset + Advanced, right under the edit box --- */
+    L.appendChild(el('div', { cls: 'advbar' }, [
+      btn('Reset this list', 'gray', function () {
+        if (!confirm('Turn every item on \u201c' + l.name + '\u201d back to red?\n\nFinished one-time items will be removed.')) return;
+        resetList(l); changed(); renderPanel();
+      }),
+      btn(advOpen ? 'Advanced \u25BE' : 'Advanced \u25B8', '', function () { advOpen = !advOpen; renderPanel(); })
+    ]));
+    if (advOpen) advancedView(L, l);
+
     /* --- the items --- */
     b.appendChild(el('h3', { text: 'Items on ' + l.name }));
     b.appendChild(el('div', { cls: 'note', text: 'Tap an item to hide or show it. \u270e edits it in the box on the left. \u2195 Move, then tap where it should go.' }));
@@ -990,15 +1021,6 @@
       b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : '') + (it.id === editingId ? ' editing' : '') }, [mv, lbl, pen]));
     });
 
-    /* --- Reset + Advanced --- */
-    b.appendChild(el('div', { cls: 'advbar' }, [
-      btn('Reset this list', 'gray', function () {
-        if (!confirm('Turn every item on \u201c' + l.name + '\u201d back to red?\n\nFinished one-time items will be removed.')) return;
-        resetList(l); changed(); renderPanel();
-      }),
-      btn(advOpen ? 'Advanced \u25BE' : 'Advanced \u25B8', '', function () { advOpen = !advOpen; renderPanel(); })
-    ]));
-    if (advOpen) advancedView(b, l);
   }
 
   function advancedView(b, l) {
@@ -1111,6 +1133,7 @@
         text: 'No switches yet. A switch is a group of items that only some days need, like \u201cErrands\u201d (cooler, cash) or \u201cN school\u201d (his lunch and backpack).' }));
       b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee',
         text: 'Make one here, then put items on it from their \u270e edit box in Settings. Items not on any switch show every day, like now.' }));
+      b.appendChild(el('div', null, [newSwitchTile('swbig new', false, function () { render(); renderPanel(); })]));
     } else {
       b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee;margin-top:14px',
         text: override ? 'Changed just for ' + label + '.' : 'This is ' + DAYS[dow] + '\u2019s usual. Tap to change it just for ' + label + '.' }));
@@ -1124,6 +1147,7 @@
           changed(); renderPanel();
         } }));
       });
+      wrap.appendChild(newSwitchTile('swbig new', false, function () { render(); renderPanel(); }));
       b.appendChild(wrap);
       var row = el('div', { style: 'margin-top:10px' });
       row.appendChild(btn('Save as every ' + DAYS[dow] + '\u2019s usual', 'green', function () {
@@ -1162,7 +1186,6 @@
         })
       ]));
     });
-    b.appendChild(btn('+ New switch', 'green', function () { if (newSwitchPrompt()) { render(); renderPanel(); } }));
 
     b.appendChild(el('h3', { text: 'When the plan moves to the next day' }));
     var nd = el('input', { type: 'time', value: state.newDayT, onchange: function () {
