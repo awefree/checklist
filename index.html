@@ -15,7 +15,7 @@
   #tabs { -webkit-flex: 1; flex: 1; white-space: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   #tabs button { background: #0f3460; border: none; color: #eee; padding: 10px 18px; border-radius: 8px;
                  font-size: 1.05rem; margin-right: 6px; }
-  #tabs button.active { background: #e94560; color: #fff; }
+  #tabs button.active { background: #ff3b30; color: #fff; }
   .topbtn { background: #0f3460; border: none; color: #eee; padding: 10px 14px; border-radius: 8px;
             font-size: 1.05rem; margin-left: 6px; white-space: nowrap; }
 
@@ -24,7 +24,7 @@
   #title { text-align: center; margin: 0.3em 0 0.5em; font-weight: bold; }
   #items.two-col { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 20px; }
   .item { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
-          cursor: pointer; touch-action: manipulation; color: #e94560; padding: 0.12em 0.15em; border-radius: 8px;
+          cursor: pointer; touch-action: manipulation; color: #ff3b30; padding: 0.12em 0.15em; border-radius: 8px;
           -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
           transition: color 0.3s ease, opacity 0.3s ease, background 0.3s ease; }
   .item:active { background: rgba(255,255,255,0.06); }
@@ -33,8 +33,8 @@
          border-radius: 0.15em; margin-right: 0.4em; position: relative; }
   .item.checked .box:after { content: ''; position: absolute; left: 0.27em; top: 0.06em; width: 0.25em; height: 0.5em;
          border: solid currentColor; border-width: 0 0.09em 0.09em 0; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
-  .badge { -webkit-flex: none; flex: none; display: inline-block; min-width: 0.85em; height: 0.85em; line-height: 0.85em;
-           border-radius: 0.43em; font-size: 0.62em; font-weight: bold; text-align: center; margin-right: 0.35em; padding: 0 0.12em; }
+  .badge { -webkit-flex: none; flex: none; display: inline-block; width: 1.5em; height: 1.5em; line-height: 1.5em;
+           border-radius: 0.75em; font-size: 0.36em; font-weight: bold; text-align: center; margin-right: 0.9em; }
   .txt { -webkit-flex: 1; flex: 1; }
   .once { font-size: 0.42em; color: #999; border: 1px solid #555; border-radius: 6px; padding: 1px 6px;
           margin-left: 0.5em; vertical-align: middle; white-space: nowrap; }
@@ -45,7 +45,7 @@
           background: #222b45; border: 1px solid #3a4670; border-radius: 12px; padding: 10px 10px 10px 18px;
           font-size: 1.2rem; display: none; z-index: 20; white-space: nowrap; max-width: 94%; }
   #undo span { display: inline-block; max-width: 520px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-  #undo button { background: #e94560; color: #fff; border: none; border-radius: 8px; padding: 10px 18px;
+  #undo button { background: #ff3b30; color: #fff; border: none; border-radius: 8px; padding: 10px 18px;
                  font-size: 1.1rem; margin-left: 14px; vertical-align: middle; }
 
   /* ---------- sleep screen ---------- */
@@ -84,9 +84,19 @@
   .erow .mv { -webkit-flex: none; flex: none; background: #0f3460; color: #cfd8f5; border: none; border-radius: 8px;
               padding: 0 14px; height: 50px; font-size: 0.95rem; margin-right: 10px; }
   .erow .lbl { -webkit-flex: 1; flex: 1; padding: 10px 8px 10px 0; font-size: 1.05rem; cursor: pointer; }
-  .erow .badge { font-size: 1.15rem; }
+  .erow .badge { font-size: 0.8rem; }
   .erow .tag { font-size: 0.75rem; color: #98a2c0; border: 1px solid #4a557a; border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
-  .erow.hiddenItem .lbl { color: #7a839e; text-decoration: line-through; }
+  .erow.hiddenItem { opacity: 0.55; }
+  .erow.hiddenItem .lbl { color: #8a93ae; text-decoration: line-through; }
+  .erow .pen { -webkit-flex: none; flex: none; background: #0f3460; color: #cfd8f5; border: none; border-radius: 8px;
+               width: 56px; height: 50px; font-size: 1.3rem; margin-left: 8px; }
+  .erow.editing { box-shadow: 0 0 0 2px #4caf50; }
+  #editor { background: #1d2a4d; border-radius: 10px; padding: 4px 12px 10px; margin-top: 10px; }
+  #editor.isEdit { box-shadow: 0 0 0 2px #4caf50; }
+  #editor h3 { margin-top: 10px; }
+  .seg { border: 2px solid transparent; border-radius: 10px; padding: 8px 14px; margin: 4px 6px 4px 0; font-size: 1rem;
+         background: #33406a; color: #eee; }
+  .seg.sel { border-color: #fff; box-shadow: 0 0 0 2px #fff; background: #4a5a8f; }
   .erow.target { cursor: pointer; border: 2px dashed #4a6bd1; }
   .erow.target .lbl:before { content: '\2191  put above: '; color: #8fa6ff; font-size: 0.85rem; }
   .erow.movingItem { opacity: 0.4; }
@@ -478,6 +488,19 @@
      Settings panel
      ========================================================= */
   var view = 'main', viewArg = null;
+  var editingId = null, editReturnScroll = 0;
+  var draft = { text: '', who: '', once: false };
+  function startEditing(id) {
+    editReturnScroll = $('pbody').scrollTop;
+    editingId = id;
+    renderPanel();
+    $('pbody').scrollTop = 0;
+  }
+  function stopEditing() {
+    editingId = null;
+    renderPanel();
+    $('pbody').scrollTop = editReturnScroll;
+  }
 
   function el(tag, props, kids) {
     var e = document.createElement(tag), k;
@@ -499,11 +522,12 @@
     return e;
   }
   function btn(text, cls, fn) { return el('button', { cls: 'pbtn ' + (cls || ''), text: text, onclick: fn }); }
+  var lastView = 'main';
   function go(v, arg) { view = v; viewArg = arg || null; renderPanel(); $('pbody').scrollTop = 0; }
   function changed() { save(); render(); }
 
   function openPanel() {
-    panelOpen = true; view = 'main';
+    panelOpen = true; view = 'main'; lastView = 'main'; editingId = null;
     renderPanel();
     $('scrim').style.display = 'block';
     $('panel').className = 'open';
@@ -511,7 +535,7 @@
   function closePanel() {
     if (!panelOpen) return;
     var a = document.activeElement; if (a && a.blur) a.blur();
-    panelOpen = false;
+    panelOpen = false; editingId = null;
     $('panel').className = '';
     $('scrim').style.display = 'none';
     lastTouch = now();
@@ -523,10 +547,15 @@
   };
 
   function renderPanel() {
-    var b = $('pbody'), l = activeList();
+    var b = $('pbody'), keepScroll = b.scrollTop, same = view === lastView;
+    buildPanel(b);
+    if (same) b.scrollTop = keepScroll;   // redraws (like hiding an item) don't jump the list
+    lastView = view;
+  }
+  function buildPanel(b) {
+    var l = activeList();
     b.innerHTML = '';
     $('doneBtn').textContent = view === 'main' ? 'Done' : 'Back';
-    if (view === 'item') return itemView(b, l);
     if (view === 'move') return moveView(b, l);
     if (view === 'backup') return backupView(b);
     if (view === 'restore') return restoreView(b);
@@ -537,28 +566,72 @@
   function mainView(b, l) {
     $('ptitle').textContent = 'Settings: ' + l.name;
 
-    /* --- items first: that's what gets used most --- */
-    b.appendChild(el('h3', { text: 'Items' }));
-    var addIn = el('input', { type: 'text', placeholder: 'New item\u2026' });
-    var onceChk = el('input', { type: 'checkbox' });
-    function add(atTop) {
-      var v = addIn.value.replace(/^\s+|\s+$/g, '');
-      if (!v) { addIn.focus(); return; }
-      var it = newItem(v, onceChk.checked);
-      if (atTop) l.items.unshift(it); else l.items.push(it);
-      changed(); renderPanel();
+    /* --- add / edit box at the top --- */
+    var editing = editingId ? (function () { var k = itemIndex(l, editingId); return k >= 0 ? l.items[k] : null; })() : null;
+    if (editingId && !editing) editingId = null;
+    var cur = editing || draft;
+    var box = el('div', { id: 'editor', cls: editing ? 'isEdit' : '' });
+    var head = el('h3', { text: editing ? 'Editing: ' + editing.text : 'Add an item' });
+    box.appendChild(head);
+    var tIn = el('input', { type: 'text', value: cur.text, placeholder: 'New item\u2026' });
+    tIn.oninput = function () {
+      cur.text = tIn.value;
+      if (editing) { head.textContent = 'Editing: ' + editing.text; save(); render(); }
+    };
+    box.appendChild(tIn);
+    function pick(fn) { return function () { fn(); if (editing) changed(); renderPanel(); }; }
+    var whoRow = el('div', { style: 'margin-top:8px' });
+    whoRow.appendChild(el('button', { cls: 'whobtn' + (!cur.who ? ' sel' : ''), text: 'No badge',
+      style: 'background:#33406a;color:#eee', onclick: pick(function () { cur.who = ''; }) }));
+    WHO_ORDER.forEach(function (c) {
+      whoRow.appendChild(el('button', { cls: 'whobtn' + (cur.who === c ? ' sel' : ''), text: c,
+        style: 'background:' + WHO[c].bg + ';color:' + WHO[c].fg, onclick: pick(function () { cur.who = c; }) }));
+    });
+    box.appendChild(whoRow);
+    box.appendChild(el('div', null, [
+      el('button', { cls: 'seg' + (!cur.once ? ' sel' : ''), text: 'Repeating', onclick: pick(function () { cur.once = false; }) }),
+      el('button', { cls: 'seg' + (cur.once ? ' sel' : ''), text: 'One-time', onclick: pick(function () { cur.once = true; }) })
+    ]));
+    if (editing) {
+      box.appendChild(el('div', { style: 'margin-top:6px' }, [
+        btn('\u2713 Done editing', 'green', function () { stopEditing(); }),
+        btn('Delete', 'red', function () {
+          if (!confirm('Delete \u201c' + editing.text + '\u201d?\n\nIt goes to the Trash, and you can restore it from there.')) return;
+          var at = itemIndex(l, editing.id);
+          toTrash({ kind: 'item', item: clone(editing), listId: l.id, listName: l.name, index: at });
+          l.items.splice(at, 1);
+          changed(); stopEditing();
+        })
+      ]));
+    } else {
+      var add = function (atTop) {
+        var v = tIn.value.replace(/^\s+|\s+$/g, '');
+        if (!v) { tIn.focus(); return; }
+        var it = newItem(v, draft.once);
+        it.who = draft.who;
+        if (atTop) l.items.unshift(it); else l.items.push(it);
+        draft = { text: '', who: '', once: false };
+        changed(); renderPanel();
+      };
+      box.appendChild(el('div', { style: 'margin-top:6px' }, [
+        btn('+ Add to top', 'green', function () { add(true); }),
+        btn('+ Add to bottom', 'green', function () { add(false); })
+      ]));
     }
-    b.appendChild(el('div', { cls: 'addrow' }, [addIn]));
-    b.appendChild(el('label', { cls: 'row' }, [onceChk, el('span', { cls: 'sp', text: 'One-time item (goes away at the next reset once it\u2019s checked)' })]));
-    b.appendChild(el('div', null, [btn('+ Add to top', 'green', function () { add(true); }), btn('+ Add to bottom', 'green', function () { add(false); })]));
-    b.appendChild(el('div', { cls: 'note', text: 'Tap an item to change it, give it a badge, hide it or delete it. Tap Move, then tap where it should go.' }));
+    b.appendChild(box);
+
+    /* --- the items --- */
+    b.appendChild(el('h3', { text: 'Items' }));
+    b.appendChild(el('div', { cls: 'note', text: 'Tap an item to hide or show it. \u270e edits it in the box above. \u2195 Move, then tap where it should go.' }));
     if (!l.items.length) b.appendChild(el('div', { cls: 'note', text: 'No items yet.' }));
     l.items.forEach(function (it) {
-      var lbl = el('div', { cls: 'lbl', onclick: function () { go('item', it.id); } }, [badgeEl(it.who), it.text,
-        it.once ? el('span', { cls: 'tag', text: 'one-time' }) : null,
-        it.hidden ? el('span', { cls: 'tag', text: 'hidden' }) : null]);
-      var mv = el('button', { cls: 'mv', text: '\u2195 Move', onclick: function () { go('move', it.id); } });
-      b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : '') }, [mv, lbl]));
+      var lbl = el('div', { cls: 'lbl', onclick: function () { it.hidden = !it.hidden; changed(); renderPanel(); } },
+        [badgeEl(it.who), it.text,
+         it.once ? el('span', { cls: 'tag', text: 'one-time' }) : null,
+         it.hidden ? el('span', { cls: 'tag', text: 'hidden' }) : null]);
+      var mv = el('button', { cls: 'mv', text: '\u2195 Move', onclick: function () { editingId = null; go('move', it.id); } });
+      var pen = el('button', { cls: 'pen', text: '\u270e', onclick: function () { startEditing(it.id); } });
+      b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : '') + (it.id === editingId ? ' editing' : '') }, [mv, lbl, pen]));
     });
 
     /* --- timing --- */
@@ -638,45 +711,6 @@
       state.activeId = state.lists[Math.max(0, at - 1)].id;
       changed(); renderPanel();
     }));
-  }
-
-  /* ---------- one item ---------- */
-  function itemView(b, l) {
-    var i = itemIndex(l, viewArg);
-    if (i < 0) return go('main');
-    var it = l.items[i];
-    $('ptitle').textContent = 'Item';
-    b.appendChild(el('label', { cls: 'f', text: 'What it says' }));
-    var tIn = el('input', { type: 'text', value: it.text });
-    tIn.oninput = function () { it.text = tIn.value; changed(); };
-    b.appendChild(tIn);
-
-    b.appendChild(el('h3', { text: 'Whose is it?' }));
-    var whoRow = el('div');
-    function whoBtn(code, label, bg, fg) {
-      return el('button', { cls: 'whobtn' + (it.who === code ? ' sel' : ''), text: label,
-        style: 'background:' + bg + ';color:' + fg, onclick: function () { it.who = code; changed(); renderPanel(); } });
-    }
-    whoRow.appendChild(whoBtn('', 'No badge (shared)', '#33406a', '#eee'));
-    WHO_ORDER.forEach(function (c) { whoRow.appendChild(whoBtn(c, c, WHO[c].bg, WHO[c].fg)); });
-    b.appendChild(whoRow);
-    b.appendChild(el('div', { cls: 'note', text: 'A = Abby, J = JR, S and N = the boys.' }));
-
-    b.appendChild(el('h3', { text: 'Options' }));
-    var showChk = el('input', { type: 'checkbox', checked: !it.hidden, onchange: function () { it.hidden = !showChk.checked; changed(); } });
-    b.appendChild(el('label', { cls: 'row' }, [showChk, el('span', { cls: 'sp', text: 'Show on the checklist (uncheck to hide it without deleting)' })]));
-    var onceChk = el('input', { type: 'checkbox', checked: !!it.once, onchange: function () { it.once = onceChk.checked; changed(); } });
-    b.appendChild(el('label', { cls: 'row' }, [onceChk, el('span', { cls: 'sp', text: 'One-time (goes away at the next reset once it\u2019s checked)' })]));
-
-    b.appendChild(el('div', { style: 'margin-top:16px' }, [btn('\u2195 Move this item', '', function () { go('move', it.id); })]));
-    b.appendChild(el('hr'));
-    b.appendChild(el('div', { style: 'margin-top:14px' }, [btn('Delete this item', 'red', function () {
-      if (!confirm('Delete \u201c' + it.text + '\u201d?\n\nIt goes to the Trash, and you can restore it from there.')) return;
-      var at = itemIndex(l, it.id);
-      toTrash({ kind: 'item', item: clone(it), listId: l.id, listName: l.name, index: at });
-      l.items.splice(at, 1);
-      changed(); go('main');
-    })]));
   }
 
   /* ---------- move: tap Move, then tap where it goes ---------- */
