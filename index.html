@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Checklist">
 <title>Checklist</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(0,0,0,0); }
@@ -53,7 +57,7 @@
 
   /* ---------- settings panel ---------- */
   #scrim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 9; display: none; }
-  #panel { position: fixed; top: 0; bottom: 0; right: -520px; width: 500px; max-width: 100%; background: #16213e;
+  #panel { position: fixed; top: 0; bottom: 0; right: -100%; width: 50%; min-width: 360px; max-width: 100%; background: #16213e;
            transition: right 0.3s; z-index: 10; display: -webkit-flex; display: flex;
            -webkit-flex-direction: column; flex-direction: column; }
   #panel.open { right: 0; }
