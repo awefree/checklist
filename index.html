@@ -11,7 +11,7 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(0,0,0,0); }
   html, body { margin: 0; background: #000; color: #eee; font-family: -apple-system, Helvetica, Arial, sans-serif; }
-  button { font-family: inherit; touch-action: manipulation; cursor: pointer; }
+  button, select { font-family: inherit; touch-action: manipulation; cursor: pointer; }
 
   /* ---------- top bar ---------- */
   #top { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
@@ -27,21 +27,29 @@
   #main { padding: 14px 20px 120px; max-width: 760px; margin: 0 auto; }
   #title { text-align: center; margin: 0.3em 0 0.5em; font-weight: bold; }
   #items.two-col { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 20px; }
+  .group { }
   .item { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
           cursor: pointer; touch-action: manipulation; color: #ff3b30; padding: 0.12em 0.15em; border-radius: 8px;
           -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
           transition: color 0.3s ease, opacity 0.3s ease, background 0.3s ease; }
   .item:active { background: rgba(255,255,255,0.06); }
+  .item.parent { cursor: default; }
+  .item.parent:active { background: none; }
   .item.checked { color: #4caf50; opacity: 0.7; }
+  .item.sub { font-size: 0.8em; margin-left: 1.5em; }
   .box { -webkit-flex: none; flex: none; width: 0.95em; height: 0.95em; border: 0.09em solid currentColor;
          border-radius: 0.15em; margin-right: 0.4em; position: relative; }
   .item.checked .box:after { content: ''; position: absolute; left: 0.27em; top: 0.06em; width: 0.25em; height: 0.5em;
          border: solid currentColor; border-width: 0 0.09em 0.09em 0; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+  .item.parent .box { border-style: dashed; }
   .badge { -webkit-flex: none; flex: none; display: inline-block; width: 1.5em; height: 1.5em; line-height: 1.5em;
            border-radius: 0.75em; font-size: 0.36em; font-weight: bold; text-align: center; margin-right: 0.9em; }
   .txt { -webkit-flex: 1; flex: 1; }
   .once { font-size: 0.42em; color: #999; border: 1px solid #555; border-radius: 6px; padding: 1px 6px;
           margin-left: 0.5em; vertical-align: middle; white-space: nowrap; }
+  .count { font-size: 0.5em; color: #aaa; margin-left: 0.5em; vertical-align: middle; }
+  .aheadHead { color: #9fb0e0; font-size: 0.5em; font-weight: bold; letter-spacing: 0.05em; text-transform: uppercase;
+               margin: 1.2em 0 0.3em; border-top: 1px solid #2a3558; padding-top: 0.6em; }
   #emptyMsg { text-align: center; color: #888; font-size: 1.2rem; margin-top: 2em; display: none; }
 
   /* ---------- undo strip ---------- */
@@ -67,8 +75,9 @@
   #doneBtn { background: #4caf50; color: #fff; border: none; border-radius: 8px; padding: 12px 30px; font-size: 1.15rem; font-weight: bold; }
   #pbody { -webkit-flex: 1; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px 60px; }
   #pbody h3 { margin: 22px 0 8px; font-size: 1.05rem; color: #9fb0e0; text-transform: uppercase; letter-spacing: 0.05em; }
+  #pbody h4 { margin: 12px 0 4px; font-size: 0.95rem; color: #c7d0ee; }
   #pbody label.f { display: block; margin: 10px 0 4px; font-size: 0.95rem; }
-  #pbody input[type=text], #pbody input[type=time], #pbody textarea {
+  #pbody input[type=text], #pbody input[type=time], #pbody textarea, #pbody select {
     width: 100%; padding: 10px; background: #0f3460; color: #eee; border: 1px solid #33406a; border-radius: 6px;
     font-size: 16px; font-family: inherit; }
   #pbody input[type=time] { width: auto; min-width: 130px; padding: 6px 8px; }
@@ -83,13 +92,16 @@
   .pbtn.green { background: #4caf50; color: #fff; }
   .pbtn.red { background: #b8323f; color: #fff; }
   .pbtn.gray { background: #444c63; color: #fff; }
+  .pbtn.small { padding: 7px 11px; font-size: 0.9rem; }
   .erow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; background: #1d2a4d;
           border-radius: 8px; margin: 6px 0; min-height: 50px; }
   .erow .mv { -webkit-flex: none; flex: none; background: #0f3460; color: #cfd8f5; border: none; border-radius: 8px;
               padding: 0 14px; height: 50px; font-size: 0.95rem; margin-right: 10px; }
   .erow .lbl { -webkit-flex: 1; flex: 1; padding: 10px 8px 10px 0; font-size: 1.05rem; cursor: pointer; }
   .erow .badge { font-size: 0.8rem; }
-  .erow .tag { font-size: 0.75rem; color: #98a2c0; border: 1px solid #4a557a; border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
+  .tag { font-size: 0.75rem; color: #98a2c0; border: 1px solid #4a557a; border-radius: 6px; padding: 1px 6px; margin-left: 6px;
+         white-space: nowrap; display: inline-block; margin-top: 2px; }
+  .tag.sw { color: #bfe3c0; border-color: #4f7a52; }
   .erow.hiddenItem { opacity: 0.55; }
   .erow.hiddenItem .lbl { color: #8a93ae; text-decoration: line-through; }
   .erow .pen { -webkit-flex: none; flex: none; background: #0f3460; color: #cfd8f5; border: none; border-radius: 8px;
@@ -101,13 +113,28 @@
   .seg { border: 2px solid transparent; border-radius: 10px; padding: 8px 14px; margin: 4px 6px 4px 0; font-size: 1rem;
          background: #33406a; color: #eee; }
   .seg.sel { border-color: #fff; box-shadow: 0 0 0 2px #fff; background: #4a5a8f; }
+  .seg.swOn { background: #2e7d32; }
   .erow.target { cursor: pointer; border: 2px dashed #4a6bd1; }
   .erow.target .lbl:before { content: '\2191  put above: '; color: #8fa6ff; font-size: 0.85rem; }
   .erow.movingItem { opacity: 0.4; }
   .whobtn { border: 2px solid transparent; border-radius: 10px; padding: 8px 14px; margin: 4px 6px 4px 0; font-size: 1.05rem; font-weight: bold; }
   .whobtn.sel { border-color: #fff; box-shadow: 0 0 0 2px #fff; }
-  .addrow { display: -webkit-flex; display: flex; }
-  .addrow input { -webkit-flex: 1; flex: 1; }
+  .subed { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 6px 0; }
+  .subed input { -webkit-flex: 1; flex: 1; }
+  .subed .cyc { -webkit-flex: none; flex: none; width: 44px; height: 42px; border-radius: 21px; border: 1px solid #4a557a;
+                margin-right: 8px; font-weight: bold; font-size: 1rem; background: #33406a; color: #eee; }
+  .subed .x { -webkit-flex: none; flex: none; width: 44px; height: 42px; border: none; border-radius: 8px; margin-left: 8px;
+              background: #444c63; color: #fff; font-size: 1.2rem; }
+  .advbar { display: -webkit-flex; display: flex; margin: 18px 0 4px; }
+  .advbar .pbtn { -webkit-flex: 1; flex: 1; }
+  .swbig { border: 3px solid transparent; border-radius: 14px; padding: 16px 20px; margin: 6px 8px 6px 0; font-size: 1.2rem;
+           background: #33406a; color: #cfd3e3; min-width: 120px; }
+  .swbig.on { background: #2e7d32; color: #fff; border-color: #a5d6a7; }
+  .swrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; background: #1d2a4d;
+           border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+  .swrow .sp { -webkit-flex: 1; flex: 1; font-size: 1.05rem; padding-left: 6px; }
+  .wk { font-size: 0.95rem; margin: 4px 0; }
+  .wk b { display: inline-block; width: 3.2em; color: #c7d0ee; }
   .trashrow { background: #1d2a4d; border-radius: 8px; padding: 8px 10px; margin: 6px 0; display: -webkit-flex; display: flex;
               -webkit-align-items: center; align-items: center; }
   .trashrow .sp { -webkit-flex: 1; flex: 1; font-size: 0.98rem; }
@@ -118,6 +145,7 @@
 <body>
 <div id="top">
   <div id="tabs"></div>
+  <button class="topbtn" id="planBtn">Plan</button>
   <button class="topbtn" id="weekBtn">&#128197; Week</button>
   <button class="topbtn" id="sleepBtn">&#9790; Sleep</button>
   <button class="topbtn" id="gearBtn">&#9881;</button>
@@ -141,9 +169,9 @@
 
   /* =========================================================
      Saved data
-     Saved under a NEW name ('checklist2'). The old page's lists
-     ('checklists' / 'checks') are read once and never changed,
-     so old.html still shows them if this version misbehaves.
+     Saved under 'checklist2'. The old page's lists ('checklists' /
+     'checks') are read once and never changed, so old.html still
+     shows them if this version misbehaves.
      ========================================================= */
   var KEY = 'checklist2';
   var WHO = {
@@ -153,6 +181,9 @@
     N: { bg: '#D81B60', fg: '#fff', name: 'N' }
   };
   var WHO_ORDER = ['A', 'J', 'S', 'N'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var DAYS3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var SETTLE_MS = 1600;      // how long a just-tapped item stays put before moving
   var TAP_GUARD_MS = 700;    // extra taps this soon after a check are ignored
   var IDLE_SLEEP_MS = 60000; // a tap-woken screen sleeps after this long untouched
@@ -161,11 +192,13 @@
   function now() { return Date.now(); }
   function uid() { return 'x' + now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
   function newList(name) {
     return { id: uid(), name: name || 'New list', font: 2.5, space: 1, twoCol: false,
              showOn: false, showT: '05:00', sleepMode: 'manual', sleepT: '09:30',
-             resetOn: false, resetT: '10:00', items: [] };
+             resetOn: false, resetT: '10:00', aheadTo: null, items: [] };
   }
   function guessTiming(l) {
     if (/morn/i.test(l.name)) {
@@ -175,8 +208,9 @@
     }
   }
   function newItem(text, once) {
-    return { id: uid(), text: text, hidden: false, who: '', once: !!once, done: 0 };
+    return { id: uid(), text: text, hidden: false, who: '', once: !!once, done: 0, subs: [], sw: [], nb: false };
   }
+  function newSub(text) { return { id: uid(), text: text, who: '', done: 0 }; }
 
   function migrate() {
     var st = { app: 'checklist', v: 2, lists: [], trash: [], lastReset: {}, slept: {}, activeId: null };
@@ -210,22 +244,46 @@
     return st;
   }
 
+  // Fill in anything an older saved copy doesn't have yet.
+  function normalize(s) {
+    s.trash = s.trash || []; s.lastReset = s.lastReset || {}; s.slept = s.slept || {};
+    s.switches = s.switches || []; s.weekdays = s.weekdays || {}; s.plans = s.plans || {};
+    s.newDayT = s.newDayT || '10:00';
+    for (var i = 0; i < s.lists.length; i++) {
+      var l = s.lists[i];
+      if (l.aheadTo === undefined) l.aheadTo = null;
+      for (var j = 0; j < l.items.length; j++) {
+        var it = l.items[j];
+        it.subs = it.subs || []; it.sw = it.sw || []; it.nb = !!it.nb; it.who = it.who || '';
+      }
+    }
+    if (!s.aheadGuessed) {   // first time: night-before items on a "morning" list show on the "evening" list
+      var m = null, e = null;
+      for (var k = 0; k < s.lists.length; k++) {
+        if (!m && /morn/i.test(s.lists[k].name)) m = s.lists[k];
+        if (!e && /even|night|bed/i.test(s.lists[k].name)) e = s.lists[k];
+      }
+      if (m && e) m.aheadTo = e.id;
+      s.aheadGuessed = true;
+    }
+    return s;
+  }
+
   function readState() {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     if (!s || !s.lists || !s.lists.length) return null;
-    s.trash = s.trash || []; s.lastReset = s.lastReset || {}; s.slept = s.slept || {};
-    return s;
+    return normalize(s);
   }
   var state = readState();
-  if (!state) { state = migrate(); save(); }
+  if (!state) { state = normalize(migrate()); }
+  save();
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { alert('Could not save on this iPad. Your last change may be lost.'); }
   }
 
-  // If another tab of this page changes the lists, pick up its version.
   window.addEventListener('storage', function (e) {
     if (e.key !== KEY) return;
     var s = readState();
@@ -245,6 +303,21 @@
     for (var i = 0; i < l.items.length; i++) if (l.items[i].id === id) return i;
     return -1;
   }
+  function subIndex(it, id) {
+    for (var i = 0; i < it.subs.length; i++) if (it.subs[i].id === id) return i;
+    return -1;
+  }
+  function switchById(id) {
+    for (var i = 0; i < state.switches.length; i++) if (state.switches[i].id === id) return state.switches[i];
+    return null;
+  }
+  function isDone(it) {
+    if (it.subs && it.subs.length) {
+      for (var i = 0; i < it.subs.length; i++) if (!it.subs[i].done) return false;
+      return true;
+    }
+    return !!it.done;
+  }
 
   /* =========================================================
      Times: "comes up at", "goes to sleep at", "resets at"
@@ -255,14 +328,12 @@
   function lastOcc(t, ms) { var x = occOnDayOf(t, ms); return x > ms ? shiftDay(x, -1) : x; }
   function nextAfter(t, ms) { var x = occOnDayOf(t, ms); return x <= ms ? shiftDay(x, 1) : x; }
 
-  // When the list's time window most recently opened, if it is still open (ignoring Sleep taps).
   function naturalWindow(l, t) {
     if (!l.showOn) return null;
     var s = lastOcc(l.showT, t);
     if (l.sleepMode === 'time') {
       if (t >= nextAfter(l.sleepT, s)) return null;
     } else {
-      // "only when I tap Sleep": also ends when another list comes up after it
       for (var i = 0; i < state.lists.length; i++) {
         var o = state.lists[i];
         if (o !== l && o.showOn && lastOcc(o.showT, t) > s) return null;
@@ -286,14 +357,41 @@
   }
 
   /* =========================================================
+     The plan: switches for the next morning
+     Before the "new day" time (10:00) the plan is for today;
+     after it, the plan is for tomorrow.
+     ========================================================= */
+  function planDay(t) {
+    var d = new Date(t);
+    if (t >= occOnDayOf(state.newDayT, t)) d.setDate(d.getDate() + 1);
+    d.setHours(12, 0, 0, 0);
+    return { key: ymd(d), dow: d.getDay(), d: d };
+  }
+  function usualFor(dow) { return (state.weekdays[dow] || []).slice(); }
+  function switchesOn() {
+    var p = planDay(now());
+    return state.plans[p.key] ? state.plans[p.key].slice() : usualFor(p.dow);
+  }
+  function itemOn(it, on) {
+    if (!it.sw || !it.sw.length) return true;
+    for (var i = 0; i < it.sw.length; i++) if (on.indexOf(it.sw[i]) >= 0) return true;
+    return false;
+  }
+  function prunePlans() {
+    var cutoff = ymd(new Date(shiftDay(now(), -14)));
+    for (var k in state.plans) if (state.plans.hasOwnProperty(k) && k < cutoff) delete state.plans[k];
+  }
+
+  /* =========================================================
      Resets
      ========================================================= */
   function resetList(l) {
     var keep = [];
     for (var i = 0; i < l.items.length; i++) {
       var it = l.items[i];
-      if (it.once && it.done) continue;   // finished one-time items go away
+      if (it.once && isDone(it)) continue;
       it.done = 0;
+      for (var j = 0; j < it.subs.length; j++) it.subs[j].done = 0;
       keep.push(it);
     }
     l.items = keep;
@@ -306,13 +404,13 @@
       if (!l.resetOn) continue;
       if ((state.lastReset[l.id] || 0) < lastOcc(l.resetT, t)) { resetList(l); changed = true; }
     }
-    if (changed) { save(); render(); if (panelOpen) renderPanel(); }
+    if (changed) { prunePlans(); save(); render(); if (panelOpen) renderPanel(); }
   }
 
   /* =========================================================
      Main checklist
      ========================================================= */
-  var settling = {};     // item id -> time it was tapped
+  var settling = {};     // item id -> { t: when tapped, was: whether its group was done before }
   var lastToggle = 0, ignoreUntil = 0;
 
   function badgeEl(who) {
@@ -326,7 +424,7 @@
   }
 
   function render() {
-    var l = activeList();
+    var l = activeList(), t = now(), on = switchesOn();
     var tabs = $('tabs');
     tabs.innerHTML = '';
     state.lists.forEach(function (x) {
@@ -336,6 +434,7 @@
       b.onclick = function () { state.activeId = x.id; save(); render(); };
       tabs.appendChild(b);
     });
+    $('planBtn').textContent = 'Plan: ' + DAYS3[planDay(t).dow];
 
     $('title').textContent = l.name;
     $('title').style.fontSize = (l.font + 0.4) + 'rem';
@@ -344,55 +443,102 @@
     box.className = l.twoCol ? 'two-col' : '';
     box.style.fontSize = l.font + 'rem';
 
-    var t = now(), top = [], bottom = [], wait = false;
-    for (var i = 0; i < l.items.length; i++) {
-      var it = l.items[i];
-      if (it.hidden) continue;
-      var isDone = !!it.done;
-      var recent = settling[it.id] && t - settling[it.id] < SETTLE_MS;
-      if (recent) wait = true;
-      // a just-tapped item stays in the group it was in until it settles
-      var goesDown = recent ? !isDone : isDone;
-      (goesDown ? bottom : top).push(it);
+    var wait = false;
+    function sortOut(entries, top, bottom) {
+      for (var i = 0; i < entries.length; i++) {
+        var it = entries[i].it, st = settling[it.id];
+        var recent = st && t - st.t < SETTLE_MS;
+        if (recent) wait = true;
+        var down = recent ? st.was : isDone(it);   // a just-tapped item stays where it was until it settles
+        (down ? bottom : top).push(entries[i]);
+      }
     }
-    var all = top.concat(bottom);
-    for (var k = 0; k < all.length; k++) box.appendChild(rowEl(all[k], l));
-    $('emptyMsg').style.display = all.length ? 'none' : 'block';
+    var own = [], ahead = [];
+    l.items.forEach(function (it) { if (!it.hidden && itemOn(it, on)) own.push({ src: l, it: it }); });
+    state.lists.forEach(function (o) {
+      if (o === l || o.aheadTo !== l.id) return;
+      o.items.forEach(function (it) { if (it.nb && !it.hidden && itemOn(it, on)) ahead.push({ src: o, it: it, ahead: true }); });
+    });
+    var ownTop = [], ownBot = [], aTop = [], aBot = [];
+    sortOut(own, ownTop, ownBot);
+    sortOut(ahead, aTop, aBot);
+
+    var k;
+    for (k = 0; k < ownTop.length; k++) box.appendChild(groupEl(ownTop[k], l));
+    if (aTop.length) {
+      var h = document.createElement('div');
+      h.className = 'aheadHead'; h.textContent = 'Get ahead for morning';
+      if (l.twoCol) h.style.gridColumn = '1 / -1';
+      box.appendChild(h);
+      for (k = 0; k < aTop.length; k++) box.appendChild(groupEl(aTop[k], l));
+    }
+    var bots = ownBot.concat(aBot);
+    for (k = 0; k < bots.length; k++) box.appendChild(groupEl(bots[k], l));
+    $('emptyMsg').style.display = (own.length + ahead.length) ? 'none' : 'block';
     if (wait) { clearTimeout(render._t); render._t = setTimeout(render, SETTLE_MS); }
   }
 
-  function rowEl(it, l) {
+  function groupEl(entry, l) {
+    var it = entry.it, src = entry.src, g = document.createElement('div');
+    g.className = 'group';
+    var hasSubs = it.subs.length > 0, done = isDone(it);
     var d = document.createElement('div');
-    d.className = 'item' + (it.done ? ' checked' : '');
-    d.style.margin = (l.space * 0.5) + 'em 0';
+    d.className = 'item' + (done ? ' checked' : '') + (hasSubs ? ' parent' : '');
+    d.style.margin = (l.space * 0.5) + 'em 0 ' + (hasSubs ? '0' : (l.space * 0.5) + 'em');
     var bx = document.createElement('span'); bx.className = 'box'; d.appendChild(bx);
     var b = badgeEl(it.who); if (b) d.appendChild(b);
     var tx = document.createElement('span'); tx.className = 'txt'; tx.textContent = it.text;
+    if (hasSubs) {
+      var n = 0; for (var i = 0; i < it.subs.length; i++) if (it.subs[i].done) n++;
+      var c = document.createElement('span'); c.className = 'count'; c.textContent = n + '/' + it.subs.length; tx.appendChild(c);
+    }
     if (it.once) { var o = document.createElement('span'); o.className = 'once'; o.textContent = 'one-time'; tx.appendChild(o); }
+    if (entry.ahead) { var a = document.createElement('span'); a.className = 'once'; a.textContent = '\u263E ' + src.name; tx.appendChild(a); }
     d.appendChild(tx);
-    d.onclick = function () { toggle(l, it.id); };
-    return d;
+    if (!hasSubs) d.onclick = function () { toggle(src, it.id, null); };
+    g.appendChild(d);
+    if (hasSubs) {
+      it.subs.forEach(function (s, idx) {
+        var r = document.createElement('div');
+        r.className = 'item sub' + (s.done ? ' checked' : '');
+        r.style.margin = (l.space * 0.3) + 'em 0 ' + (idx === it.subs.length - 1 ? (l.space * 0.5) + 'em' : '0');
+        var sb = document.createElement('span'); sb.className = 'box'; r.appendChild(sb);
+        var bb = badgeEl(s.who); if (bb) r.appendChild(bb);
+        var st = document.createElement('span'); st.className = 'txt'; st.textContent = s.text; r.appendChild(st);
+        r.onclick = function () { toggle(src, it.id, s.id); };
+        g.appendChild(r);
+      });
+    }
+    return g;
   }
 
-  function toggle(l, id) {
+  function toggle(l, id, subId) {
     var t = now();
     if (t < ignoreUntil || t - lastToggle < TAP_GUARD_MS) return;
     var i = itemIndex(l, id);
     if (i < 0) return;
-    var it = l.items[i], prev = it.done;
-    it.done = prev ? 0 : t;
+    var it = l.items[i], was = isDone(it), prev, label, nowDone;
+    if (subId) {
+      var j = subIndex(it, subId);
+      if (j < 0) return;
+      var s = it.subs[j];
+      prev = s.done; s.done = prev ? 0 : t; nowDone = !!s.done; label = s.text;
+    } else {
+      if (it.subs.length) return;
+      prev = it.done; it.done = prev ? 0 : t; nowDone = !!it.done; label = it.text;
+    }
     lastToggle = t;
-    settling[id] = t;
+    settling[id] = { t: t, was: was };
     save();
-    showUndo(l, it, prev);
+    showUndo({ listId: l.id, itemId: id, subId: subId, prev: prev }, (nowDone ? '\u2713 Checked: ' : 'Unchecked: ') + label);
     render();
   }
 
   /* ---------- undo strip ---------- */
   var undoInfo = null, undoTimer = null;
-  function showUndo(l, it, prev) {
-    undoInfo = { listId: l.id, itemId: it.id, prev: prev };
-    $('undoText').textContent = (it.done ? '\u2713 Checked: ' : 'Unchecked: ') + it.text;
+  function showUndo(info, text) {
+    undoInfo = info;
+    $('undoText').textContent = text;
     $('undo').style.display = 'block';
     clearTimeout(undoTimer);
     undoTimer = setTimeout(hideUndo, 7000);
@@ -403,8 +549,12 @@
     var l = listById(undoInfo.listId);
     var i = l ? itemIndex(l, undoInfo.itemId) : -1;
     if (i >= 0) {
-      l.items[i].done = undoInfo.prev;
-      settling[undoInfo.itemId] = now();
+      var it = l.items[i], was = isDone(it);
+      if (undoInfo.subId) {
+        var j = subIndex(it, undoInfo.subId);
+        if (j >= 0) it.subs[j].done = undoInfo.prev;
+      } else it.done = undoInfo.prev;
+      settling[it.id] = { t: now(), was: was };
       lastToggle = 0;
       save(); render();
     }
@@ -428,18 +578,17 @@
     $('sleep').style.display = 'none';
     render();
   }
-  // Which list to show when someone taps the black screen
   function pickOnWake(t) {
     var sc = scheduled(t);
     if (sc) return sc.list;
     var best = null, bestS = -1, i, s;
-    for (i = 0; i < state.lists.length; i++) {          // a list put to sleep early, still in its hours
+    for (i = 0; i < state.lists.length; i++) {
       s = naturalWindow(state.lists[i], t);
       if (s !== null && s > bestS) { best = state.lists[i]; bestS = s; }
     }
     if (best) return best;
     var soon = Infinity;
-    for (i = 0; i < state.lists.length; i++) {          // otherwise the next one coming up
+    for (i = 0; i < state.lists.length; i++) {
       var l = state.lists[i];
       if (!l.showOn) continue;
       s = nextAfter(l.showT, t);
@@ -466,13 +615,16 @@
   document.addEventListener('touchstart', function () { lastTouch = now(); }, true);
   document.addEventListener('mousedown', function () { lastTouch = now(); }, true);
 
+  var lastPlanKey = planDay(now()).key;
   function tick() {
     var t = now();
     doResets(t);
+    var pk = planDay(t).key;
+    if (pk !== lastPlanKey) { lastPlanKey = pk; render(); if (panelOpen) renderPanel(); }
     var sc = scheduled(t);
     if (sc) {
       var key = sc.list.id + '@' + sc.s;
-      if (key !== lastSchedKey) {               // a list's time just came: bring it up
+      if (key !== lastSchedKey) {
         lastSchedKey = key;
         state.activeId = sc.list.id; save();
         if (awake) { wakeReason = 'sched'; render(); } else wake('sched');
@@ -491,9 +643,11 @@
   /* =========================================================
      Settings panel
      ========================================================= */
-  var view = 'main', viewArg = null;
+  var view = 'main', viewArg = null, lastView = 'main', advOpen = false;
   var editingId = null, editReturnScroll = 0;
-  var draft = { text: '', who: '', once: false };
+  var draft = blankDraft();
+  function blankDraft() { return { text: '', who: '', once: false, sw: [], nb: false }; }
+
   function startEditing(id) {
     editReturnScroll = $('pbody').scrollTop;
     editingId = id;
@@ -526,13 +680,13 @@
     return e;
   }
   function btn(text, cls, fn) { return el('button', { cls: 'pbtn ' + (cls || ''), text: text, onclick: fn }); }
-  var lastView = 'main';
   function go(v, arg) { view = v; viewArg = arg || null; renderPanel(); $('pbody').scrollTop = 0; }
   function changed() { save(); render(); }
 
-  function openPanel() {
-    panelOpen = true; view = 'main'; lastView = 'main'; editingId = null;
+  function openPanel(v) {
+    panelOpen = true; view = v || 'main'; lastView = view; editingId = null; advOpen = false;
     renderPanel();
+    $('pbody').scrollTop = 0;
     $('scrim').style.display = 'block';
     $('panel').className = 'open';
   }
@@ -545,21 +699,23 @@
     lastTouch = now();
     render();
   }
-  $('gearBtn').onclick = openPanel;
+  $('gearBtn').onclick = function () { openPanel('main'); };
+  $('planBtn').onclick = function () { openPanel('plan'); };
   $('doneBtn').onclick = function () {
-    if (view === 'main') closePanel(); else go('main');
+    if (view === 'main' || view === 'plan') closePanel(); else go('main');
   };
 
   function renderPanel() {
     var b = $('pbody'), keepScroll = b.scrollTop, same = view === lastView;
     buildPanel(b);
-    if (same) b.scrollTop = keepScroll;   // redraws (like hiding an item) don't jump the list
+    if (same) b.scrollTop = keepScroll;
     lastView = view;
   }
   function buildPanel(b) {
     var l = activeList();
     b.innerHTML = '';
-    $('doneBtn').textContent = view === 'main' ? 'Done' : 'Back';
+    $('doneBtn').textContent = (view === 'main' || view === 'plan') ? 'Done' : 'Back';
+    if (view === 'plan') return planView(b);
     if (view === 'move') return moveView(b, l);
     if (view === 'backup') return backupView(b);
     if (view === 'restore') return restoreView(b);
@@ -567,12 +723,29 @@
     mainView(b, l);
   }
 
+  function newSwitchPrompt() {
+    var name = prompt('Name for the new switch (like \u201cErrands\u201d or \u201cN school\u201d):', '');
+    if (!name) return null;
+    name = name.replace(/^\s+|\s+$/g, '');
+    if (!name) return null;
+    var s = { id: uid(), name: name };
+    state.switches.push(s);
+    save();
+    return s;
+  }
+
+  function swNames(ids) {
+    var out = [];
+    for (var i = 0; i < ids.length; i++) { var s = switchById(ids[i]); if (s) out.push(s.name); }
+    return out;
+  }
+
   function mainView(b, l) {
     $('ptitle').textContent = 'Settings: ' + l.name;
 
     /* --- add / edit box at the top --- */
-    var editing = editingId ? (function () { var k = itemIndex(l, editingId); return k >= 0 ? l.items[k] : null; })() : null;
-    if (editingId && !editing) editingId = null;
+    var editing = null;
+    if (editingId) { var ei = itemIndex(l, editingId); editing = ei >= 0 ? l.items[ei] : null; if (!editing) editingId = null; }
     var cur = editing || draft;
     var box = el('div', { id: 'editor', cls: editing ? 'isEdit' : '' });
     var head = el('h3', { text: editing ? 'Editing: ' + editing.text : 'Add an item' });
@@ -584,6 +757,7 @@
     };
     box.appendChild(tIn);
     function pick(fn) { return function () { fn(); if (editing) changed(); renderPanel(); }; }
+
     var whoRow = el('div', { style: 'margin-top:8px' });
     whoRow.appendChild(el('button', { cls: 'whobtn' + (!cur.who ? ' sel' : ''), text: 'No badge',
       style: 'background:#33406a;color:#eee', onclick: pick(function () { cur.who = ''; }) }));
@@ -596,11 +770,71 @@
       el('button', { cls: 'seg' + (!cur.once ? ' sel' : ''), text: 'Repeating', onclick: pick(function () { cur.once = false; }) }),
       el('button', { cls: 'seg' + (cur.once ? ' sel' : ''), text: 'One-time', onclick: pick(function () { cur.once = true; }) })
     ]));
+
+    // which switch(es) this item needs
+    box.appendChild(el('h4', { text: 'Shows:' }));
+    var swRow = el('div');
+    swRow.appendChild(el('button', { cls: 'seg' + (!cur.sw.length ? ' sel' : ''), text: 'Every day',
+      onclick: pick(function () { cur.sw = []; }) }));
+    state.switches.forEach(function (s) {
+      var onIt = cur.sw.indexOf(s.id) >= 0;
+      swRow.appendChild(el('button', { cls: 'seg' + (onIt ? ' sel swOn' : ''), text: s.name, onclick: pick(function () {
+        var k = cur.sw.indexOf(s.id);
+        if (k >= 0) cur.sw.splice(k, 1); else cur.sw.push(s.id);
+      }) }));
+    });
+    swRow.appendChild(el('button', { cls: 'seg', text: '+ New switch', onclick: function () {
+      var s = newSwitchPrompt(); if (!s) return;
+      cur.sw.push(s.id); if (editing) changed(); renderPanel();
+    } }));
+    box.appendChild(swRow);
+    box.appendChild(el('div', { cls: 'note', text: cur.sw.length
+      ? 'Only shows on days when ' + swNames(cur.sw).join(' or ') + ' is switched on in the Plan.'
+      : 'Shows every day.' }));
+
+    // night-before
+    var target = l.aheadTo ? listById(l.aheadTo) : null;
+    if (target) {
+      box.appendChild(el('div', null, [
+        el('button', { cls: 'seg' + (cur.nb ? ' sel swOn' : ''), text: '\u263E Night-before: ' + (cur.nb ? 'yes' : 'no'),
+          onclick: pick(function () { cur.nb = !cur.nb; }) })
+      ]));
+      box.appendChild(el('div', { cls: 'note', text: 'Night-before items also show on \u201c' + target.name + '\u201d under \u201cGet ahead for morning.\u201d One checkmark for both.' }));
+    }
+
     if (editing) {
+      // sub-items
+      box.appendChild(el('h4', { text: 'Sub-items' + (editing.subs.length ? ' (' + editing.subs.length + ')' : '') }));
+      editing.subs.forEach(function (s, idx) {
+        var cyc = el('button', { cls: 'cyc', text: s.who || '\u2013', onclick: function () {
+          var order = [''].concat(WHO_ORDER), k = order.indexOf(s.who);
+          s.who = order[(k + 1) % order.length]; changed(); renderPanel();
+        } });
+        if (WHO[s.who]) { cyc.style.background = WHO[s.who].bg; cyc.style.color = WHO[s.who].fg; }
+        var sIn = el('input', { type: 'text', value: s.text });
+        sIn.oninput = function () { s.text = sIn.value; changed(); };
+        var x = el('button', { cls: 'x', text: '\u00d7', onclick: function () {
+          if (!confirm('Delete the sub-item \u201c' + s.text + '\u201d?\n\nIt goes to the Trash.')) return;
+          toTrash({ kind: 'sub', sub: clone(s), parentId: editing.id, parentText: editing.text, listId: l.id, listName: l.name, index: idx });
+          editing.subs.splice(idx, 1); changed(); renderPanel();
+        } });
+        box.appendChild(el('div', { cls: 'subed' }, [cyc, sIn, x]));
+      });
+      var subIn = el('input', { type: 'text', placeholder: 'New sub-item\u2026' });
+      var addSub = function () {
+        var v = subIn.value.replace(/^\s+|\s+$/g, '');
+        if (!v) { subIn.focus(); return; }
+        editing.subs.push(newSub(v)); changed(); renderPanel();
+        var again = document.querySelector('#editor input[placeholder="New sub-item\u2026"]');
+        if (again) again.focus();
+      };
+      box.appendChild(el('div', { cls: 'subed' }, [subIn, el('button', { cls: 'pbtn small', text: '+ Add', style: 'margin-left:8px', onclick: addSub })]));
+      box.appendChild(el('div', { cls: 'note', text: 'The round button sets a badge on a sub-item (tap to cycle).' }));
+
       box.appendChild(el('div', { style: 'margin-top:6px' }, [
         btn('\u2713 Done editing', 'green', function () { stopEditing(); }),
         btn('Delete', 'red', function () {
-          if (!confirm('Delete \u201c' + editing.text + '\u201d?\n\nIt goes to the Trash, and you can restore it from there.')) return;
+          if (!confirm('Delete \u201c' + editing.text + '\u201d' + (editing.subs.length ? ' and its sub-items' : '') + '?\n\nIt goes to the Trash, and you can restore it from there.')) return;
           var at = itemIndex(l, editing.id);
           toTrash({ kind: 'item', item: clone(editing), listId: l.id, listName: l.name, index: at });
           l.items.splice(at, 1);
@@ -612,11 +846,12 @@
         var v = tIn.value.replace(/^\s+|\s+$/g, '');
         if (!v) { tIn.focus(); return; }
         var it = newItem(v, draft.once);
-        it.who = draft.who;
+        it.who = draft.who; it.sw = draft.sw.slice(); it.nb = !!draft.nb && !!target;
         if (atTop) l.items.unshift(it); else l.items.push(it);
-        draft = { text: '', who: '', once: false };
+        draft = blankDraft();
         changed(); renderPanel();
       };
+      box.appendChild(el('div', { cls: 'note', text: 'To add sub-items, add the item, then tap its \u270e.' }));
       box.appendChild(el('div', { style: 'margin-top:6px' }, [
         btn('+ Add to top', 'green', function () { add(true); }),
         btn('+ Add to bottom', 'green', function () { add(false); })
@@ -629,38 +864,57 @@
     b.appendChild(el('div', { cls: 'note', text: 'Tap an item to hide or show it. \u270e edits it in the box above. \u2195 Move, then tap where it should go.' }));
     if (!l.items.length) b.appendChild(el('div', { cls: 'note', text: 'No items yet.' }));
     l.items.forEach(function (it) {
-      var lbl = el('div', { cls: 'lbl', onclick: function () { it.hidden = !it.hidden; changed(); renderPanel(); } },
-        [badgeEl(it.who), it.text,
-         it.once ? el('span', { cls: 'tag', text: 'one-time' }) : null,
-         it.hidden ? el('span', { cls: 'tag', text: 'hidden' }) : null]);
+      var tags = [badgeEl(it.who), it.text];
+      if (it.subs.length) tags.push(el('span', { cls: 'tag', text: it.subs.length + ' sub-items' }));
+      swNames(it.sw).forEach(function (n) { tags.push(el('span', { cls: 'tag sw', text: n })); });
+      if (it.nb && target) tags.push(el('span', { cls: 'tag', text: '\u263E night-before' }));
+      if (it.once) tags.push(el('span', { cls: 'tag', text: 'one-time' }));
+      if (it.hidden) tags.push(el('span', { cls: 'tag', text: 'hidden' }));
+      var lbl = el('div', { cls: 'lbl', onclick: function () { it.hidden = !it.hidden; changed(); renderPanel(); } }, tags);
       var mv = el('button', { cls: 'mv', text: '\u2195 Move', onclick: function () { editingId = null; go('move', it.id); } });
       var pen = el('button', { cls: 'pen', text: '\u270e', onclick: function () { startEditing(it.id); } });
       b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : '') + (it.id === editingId ? ' editing' : '') }, [mv, lbl, pen]));
     });
 
+    /* --- Reset + Advanced --- */
+    b.appendChild(el('div', { cls: 'advbar' }, [
+      btn('Reset this list', 'gray', function () {
+        if (!confirm('Turn every item on \u201c' + l.name + '\u201d back to red?\n\nFinished one-time items will be removed.')) return;
+        resetList(l); changed(); renderPanel();
+      }),
+      btn(advOpen ? 'Advanced \u25BE' : 'Advanced \u25B8', '', function () { advOpen = !advOpen; renderPanel(); })
+    ]));
+    if (advOpen) advancedView(b, l);
+  }
+
+  function advancedView(b, l) {
     /* --- timing --- */
     b.appendChild(el('h3', { text: 'Timing' }));
     var showChk = el('input', { type: 'checkbox', checked: !!l.showOn, onchange: function () { l.showOn = showChk.checked; changed(); } });
     var showT = el('input', { type: 'time', value: l.showT, onchange: function () { if (showT.value) { l.showT = showT.value; changed(); } } });
     b.appendChild(el('div', { cls: 'row' }, [showChk, el('span', { text: 'Comes up on its own at' }), showT]));
-
     b.appendChild(el('div', { cls: 'note', text: 'Goes to sleep:' }));
     var rT = el('input', { type: 'radio', name: 'slp', checked: l.sleepMode === 'time', onchange: function () { if (rT.checked) { l.sleepMode = 'time'; changed(); } } });
     var sleepT = el('input', { type: 'time', value: l.sleepT, onchange: function () { if (sleepT.value) { l.sleepT = sleepT.value; changed(); } } });
     b.appendChild(el('div', { cls: 'row' }, [rT, el('span', { text: 'at' }), sleepT]));
     var rM = el('input', { type: 'radio', name: 'slp', checked: l.sleepMode !== 'time', onchange: function () { if (rM.checked) { l.sleepMode = 'manual'; changed(); } } });
     b.appendChild(el('label', { cls: 'row' }, [rM, el('span', { cls: 'sp', text: 'Only when someone taps Sleep' })]));
-
     var resetChk = el('input', { type: 'checkbox', checked: !!l.resetOn, onchange: function () {
       l.resetOn = resetChk.checked; state.lastReset[l.id] = now(); changed(); } });
     var resetT = el('input', { type: 'time', value: l.resetT, onchange: function () {
       if (resetT.value) { l.resetT = resetT.value; state.lastReset[l.id] = now(); changed(); } } });
     b.appendChild(el('div', { cls: 'row' }, [resetChk, el('span', { text: 'Resets on its own at' }), resetT]));
     b.appendChild(el('div', { cls: 'note', text: 'A reset turns every item back to red and removes finished one-time items. Anything checked after the reset (like outfits laid out the night before) stays green.' }));
-    b.appendChild(btn('Reset this list now', 'gray', function () {
-      if (!confirm('Turn every item on \u201c' + l.name + '\u201d back to red?\n\nFinished one-time items will be removed.')) return;
-      resetList(l); changed(); renderPanel();
-    }));
+
+    /* --- night-before target --- */
+    b.appendChild(el('h3', { text: 'Night-before items' }));
+    var sel = el('select');
+    sel.appendChild(el('option', { value: '', text: 'Don\u2019t show them anywhere else' }));
+    state.lists.forEach(function (o) { if (o !== l) sel.appendChild(el('option', { value: o.id, text: 'Show them on \u201c' + o.name + '\u201d' })); });
+    sel.value = l.aheadTo || '';
+    sel.onchange = function () { l.aheadTo = sel.value || null; changed(); renderPanel(); };
+    b.appendChild(sel);
+    b.appendChild(el('div', { cls: 'note', text: 'Items on this list marked \u263E night-before also show on the list you pick, under \u201cGet ahead for morning.\u201d' }));
 
     /* --- look --- */
     b.appendChild(el('h3', { text: 'This list' }));
@@ -688,8 +942,11 @@
     }));
     b.appendChild(btn('Duplicate this list', '', function () {
       var c = clone(l);
-      c.id = uid(); c.name = l.name + ' copy'; c.showOn = false;
-      for (var i = 0; i < c.items.length; i++) { c.items[i].id = uid(); c.items[i].done = 0; }
+      c.id = uid(); c.name = l.name + ' copy'; c.showOn = false; c.aheadTo = null;
+      for (var i = 0; i < c.items.length; i++) {
+        c.items[i].id = uid(); c.items[i].done = 0; c.items[i].nb = false;
+        for (var j = 0; j < c.items[i].subs.length; j++) { c.items[i].subs[j].id = uid(); c.items[i].subs[j].done = 0; }
+      }
       var at = state.lists.indexOf(l) + 1;
       state.lists.splice(at, 0, c); state.lastReset[c.id] = now(); state.activeId = c.id;
       changed(); renderPanel();
@@ -698,12 +955,12 @@
 
     /* --- backup & trash --- */
     b.appendChild(el('h3', { text: 'Backup & Trash' }));
-    b.appendChild(btn('\u2709 Email a backup', 'green', emailBackup));
-    b.appendChild(btn('Show backup text', '', function () { go('backup'); }));
+    b.appendChild(btn('Show backup text', 'green', function () { go('backup'); }));
+    b.appendChild(btn('\u2709 Email a backup', '', emailBackup));
     b.appendChild(btn('Restore from a backup', '', function () { go('restore'); }));
     b.appendChild(btn('Trash (' + state.trash.length + ')', '', function () { go('trash'); }));
 
-    /* --- danger zone, kept at the very bottom and away from everything else --- */
+    /* --- danger zone --- */
     b.appendChild(el('hr'));
     b.appendChild(el('h3', { text: 'Delete' }));
     b.appendChild(btn('Delete this list', 'red', function () {
@@ -712,9 +969,87 @@
       var at = state.lists.indexOf(l);
       toTrash({ kind: 'list', list: clone(l), index: at });
       state.lists.splice(at, 1);
+      for (var i = 0; i < state.lists.length; i++) if (state.lists[i].aheadTo === l.id) state.lists[i].aheadTo = null;
       state.activeId = state.lists[Math.max(0, at - 1)].id;
       changed(); renderPanel();
     }));
+  }
+
+  /* ---------- the Plan ---------- */
+  function planView(b) {
+    var p = planDay(now()), key = p.key, dow = p.dow;
+    var on = switchesOn(), override = !!state.plans[key];
+    var label = DAYS[dow] + ', ' + MONTHS[p.d.getMonth()] + ' ' + p.d.getDate();
+    $('ptitle').textContent = 'Plan for ' + label;
+
+    if (!state.switches.length) {
+      b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee;margin-top:14px',
+        text: 'No switches yet. A switch is a group of items that only some days need, like \u201cErrands\u201d (cooler, cash) or \u201cN school\u201d (his lunch and backpack).' }));
+      b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee',
+        text: 'Make one here, then put items on it from their \u270e edit box in Settings. Items not on any switch show every day, like now.' }));
+    } else {
+      b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee;margin-top:14px',
+        text: override ? 'Changed just for ' + label + '.' : 'This is ' + DAYS[dow] + '\u2019s usual. Tap to change it just for ' + label + '.' }));
+      var wrap = el('div');
+      state.switches.forEach(function (s) {
+        var isOn = on.indexOf(s.id) >= 0;
+        wrap.appendChild(el('button', { cls: 'swbig' + (isOn ? ' on' : ''), text: (isOn ? '\u2713 ' : '') + s.name, onclick: function () {
+          var cur = switchesOn(), k = cur.indexOf(s.id);
+          if (k >= 0) cur.splice(k, 1); else cur.push(s.id);
+          state.plans[key] = cur;
+          changed(); renderPanel();
+        } }));
+      });
+      b.appendChild(wrap);
+      var row = el('div', { style: 'margin-top:10px' });
+      row.appendChild(btn('Save as every ' + DAYS[dow] + '\u2019s usual', 'green', function () {
+        state.weekdays[dow] = switchesOn();
+        delete state.plans[key];
+        changed(); renderPanel();
+      }));
+      if (override) row.appendChild(btn('Back to ' + DAYS[dow] + '\u2019s usual', 'gray', function () {
+        delete state.plans[key]; changed(); renderPanel();
+      }));
+      b.appendChild(row);
+
+      b.appendChild(el('h3', { text: 'Usual for each day' }));
+      for (var d = 0; d < 7; d++) {
+        var names = swNames(state.weekdays[d] || []);
+        b.appendChild(el('div', { cls: 'wk' }, [el('b', { text: DAYS3[d] }), names.length ? names.join(', ') : 'nothing switched on']));
+      }
+      b.appendChild(el('div', { cls: 'note', text: 'To set a day\u2019s usual, switch things on when the Plan is showing that day, then tap \u201cSave as usual.\u201d' }));
+    }
+
+    b.appendChild(el('h3', { text: 'Switches' }));
+    state.switches.forEach(function (s) {
+      b.appendChild(el('div', { cls: 'swrow' }, [
+        el('div', { cls: 'sp', text: s.name }),
+        btn('Rename', 'small', function () {
+          var n = prompt('New name for \u201c' + s.name + '\u201d:', s.name);
+          if (n && n.replace(/\s/g, '')) { s.name = n.replace(/^\s+|\s+$/g, ''); changed(); renderPanel(); }
+        }),
+        btn('Delete', 'small red', function () {
+          if (!confirm('Delete the switch \u201c' + s.name + '\u201d?\n\nItems on it will show every day again (unless they\u2019re on another switch).')) return;
+          deleteSwitch(s.id); changed(); renderPanel();
+        })
+      ]));
+    });
+    b.appendChild(btn('+ New switch', 'green', function () { if (newSwitchPrompt()) { render(); renderPanel(); } }));
+
+    b.appendChild(el('h3', { text: 'When the plan moves to the next day' }));
+    var nd = el('input', { type: 'time', value: state.newDayT, onchange: function () {
+      if (nd.value) { state.newDayT = nd.value; lastPlanKey = planDay(now()).key; changed(); renderPanel(); } } });
+    b.appendChild(el('div', { cls: 'row' }, [el('span', { text: 'Plan switches to tomorrow at' }), nd]));
+    b.appendChild(el('div', { cls: 'note', text: 'Before this time the plan is for today\u2019s morning; after it, for tomorrow\u2019s. Both lists follow the same plan, so the evening list preps for tomorrow.' }));
+  }
+  function deleteSwitch(id) {
+    var i, j, k;
+    for (i = state.switches.length - 1; i >= 0; i--) if (state.switches[i].id === id) state.switches.splice(i, 1);
+    for (i = 0; i < state.lists.length; i++) for (j = 0; j < state.lists[i].items.length; j++) {
+      var sw = state.lists[i].items[j].sw, x = sw.indexOf(id); if (x >= 0) sw.splice(x, 1);
+    }
+    for (k in state.weekdays) if (state.weekdays.hasOwnProperty(k)) { var w = state.weekdays[k], y = w.indexOf(id); if (y >= 0) w.splice(y, 1); }
+    for (k in state.plans) if (state.plans.hasOwnProperty(k)) { var p = state.plans[k], z = p.indexOf(id); if (z >= 0) p.splice(z, 1); }
   }
 
   /* ---------- move: tap Move, then tap where it goes ---------- */
@@ -751,18 +1086,18 @@
     if (state.trash.length > 200) state.trash.length = 200;
   }
   function dateStr(ms) {
-    var d = new Date(ms), M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    var h = d.getHours(), m = d.getMinutes();
-    return M[d.getMonth()] + ' ' + d.getDate() + ', ' + ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? 'am' : 'pm');
+    var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + ((h % 12) || 12) + ':' + pad(m) + (h < 12 ? 'am' : 'pm');
   }
   function trashView(b) {
     $('ptitle').textContent = 'Trash';
     b.appendChild(el('div', { cls: 'note', style: 'margin-top:12px', text: 'Deleted items and lists wait here until you empty the Trash.' }));
     if (!state.trash.length) b.appendChild(el('div', { cls: 'note', text: 'The Trash is empty.' }));
     state.trash.forEach(function (e, n) {
-      var label = e.kind === 'list'
-        ? el('div', { cls: 'sp' }, ['List: ' + e.list.name + ' (' + e.list.items.length + ' items)', el('small', { text: 'Deleted ' + dateStr(e.at) })])
-        : el('div', { cls: 'sp' }, [e.item.text, el('small', { text: 'From ' + e.listName + ', deleted ' + dateStr(e.at) })]);
+      var label;
+      if (e.kind === 'list') label = el('div', { cls: 'sp' }, ['List: ' + e.list.name + ' (' + e.list.items.length + ' items)', el('small', { text: 'Deleted ' + dateStr(e.at) })]);
+      else if (e.kind === 'sub') label = el('div', { cls: 'sp' }, [e.sub.text, el('small', { text: 'Sub-item of ' + e.parentText + ', deleted ' + dateStr(e.at) })]);
+      else label = el('div', { cls: 'sp' }, [e.item.text, el('small', { text: 'From ' + e.listName + ', deleted ' + dateStr(e.at) })]);
       b.appendChild(el('div', { cls: 'trashrow' }, [label, btn('Restore', 'green', function () { restoreTrash(n); })]));
     });
     if (state.trash.length) {
@@ -777,15 +1112,22 @@
     var e = state.trash[n];
     if (!e) return;
     if (e.kind === 'list') {
-      var nl = e.list;
+      var nl = normalize({ lists: [e.list], aheadGuessed: true }).lists[0];
       if (listById(nl.id)) nl.id = uid();
       state.lists.splice(Math.min(e.index, state.lists.length), 0, nl);
       state.lastReset[nl.id] = now();
       state.activeId = nl.id;
+    } else if (e.kind === 'sub') {
+      var sl = listById(e.listId), pi = sl ? itemIndex(sl, e.parentId) : -1;
+      e.sub.done = 0;
+      if (pi >= 0) { var par = sl.items[pi]; par.subs.splice(Math.min(e.index, par.subs.length), 0, e.sub); state.activeId = sl.id; }
+      else { var tl = sl || activeList(), ni = newItem(e.sub.text, false); ni.who = e.sub.who; tl.items.push(ni); state.activeId = tl.id; }
     } else {
       var l = listById(e.listId) || activeList();
       if (itemIndex(l, e.item.id) >= 0) e.item.id = uid();
       e.item.done = 0;
+      e.item.subs = e.item.subs || []; e.item.sw = e.item.sw || [];
+      for (var j = 0; j < e.item.subs.length; j++) e.item.subs[j].done = 0;
       l.items.splice(Math.min(e.index, l.items.length), 0, e.item);
       state.activeId = l.id;
     }
@@ -800,11 +1142,15 @@
     state.lists.forEach(function (l) {
       out += '\n== ' + l.name + ' ==\n';
       l.items.forEach(function (it) {
+        var sw = swNames(it.sw);
         out += '- ' + (it.who ? '[' + it.who + '] ' : '') + it.text +
-               (it.once ? '  (one-time)' : '') + (it.hidden ? '  (hidden)' : '') + '\n';
+               (sw.length ? '  {' + sw.join(', ') + '}' : '') +
+               (it.nb ? '  (night-before)' : '') + (it.once ? '  (one-time)' : '') + (it.hidden ? '  (hidden)' : '') + '\n';
+        it.subs.forEach(function (s) { out += '    - ' + (s.who ? '[' + s.who + '] ' : '') + s.text + '\n'; });
       });
     });
-    var data = { app: 'checklist', v: 2, savedAt: now(), lists: state.lists, trash: state.trash };
+    var data = { app: 'checklist', v: 3, savedAt: now(), lists: state.lists, trash: state.trash,
+                 switches: state.switches, weekdays: state.weekdays, plans: state.plans, newDayT: state.newDayT };
     return out + '\n\n' + MARK + '\n' + JSON.stringify(data);
   }
   function emailBackup() {
@@ -824,7 +1170,7 @@
   }
   function restoreView(b) {
     $('ptitle').textContent = 'Restore from a backup';
-    b.appendChild(el('div', { cls: 'note', style: 'margin-top:12px', text: 'Paste a whole backup here (from the email), then tap Restore. This replaces all the lists on this iPad with the ones in the backup.' }));
+    b.appendChild(el('div', { cls: 'note', style: 'margin-top:12px', text: 'Paste a whole backup here, then tap Restore. This replaces all the lists on this iPad with the ones in the backup.' }));
     var ta = el('textarea', { placeholder: 'Paste the backup here\u2026' });
     b.appendChild(ta);
     b.appendChild(btn('Restore', 'red', function () {
@@ -841,6 +1187,10 @@
       for (var i = state.lists.length - 1; i >= 0; i--) toTrash({ kind: 'list', list: clone(state.lists[i]), index: 0 });
       state.lists = data.lists;
       if (data.trash) state.trash = state.trash.concat(data.trash).slice(0, 200);
+      if (data.switches) { state.switches = data.switches; state.weekdays = data.weekdays || {}; state.plans = data.plans || {}; }
+      if (data.newDayT) state.newDayT = data.newDayT;
+      state.aheadGuessed = !!data.v && data.v >= 3;
+      normalize(state);
       state.lastReset = {}; state.slept = {};
       for (var k = 0; k < state.lists.length; k++) state.lastReset[state.lists[k].id] = now();
       state.activeId = state.lists[0].id;
