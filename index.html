@@ -112,6 +112,8 @@
   .erow .pen { -webkit-flex: none; flex: none; background: #0f3460; color: #cfd8f5; border: none; border-radius: 8px;
                width: 56px; height: 50px; font-size: 1.3rem; margin-left: 8px; }
   .erow.editing { box-shadow: 0 0 0 2px #4caf50; }
+  .erow .eye { position: relative; font-size: 1.4rem; }
+  .erow .eye.off { opacity: 0.45; }
   #editor { background: #1d2a4d; border-radius: 10px; padding: 4px 12px 10px; margin-top: 10px; }
   #editor.isEdit { box-shadow: 0 0 0 2px #4caf50; }
   #editor h3 { margin-top: 10px; }
@@ -746,7 +748,7 @@
      Settings panel
      ========================================================= */
   var view = 'main', viewArg = null, lastView = 'main', advOpen = false;
-  var editingId = null, editReturnScroll = 0;
+  var editingId = null, editReturnScroll = 0, movingId = null;
   var draft = blankDraft();
   function blankDraft() { return { text: '', who: '', once: false, sw: [], nb: false }; }
 
@@ -785,7 +787,7 @@
   function changed() { save(); render(); }
 
   function openPanel(v) {
-    panelOpen = true; view = v || 'main'; lastView = view; editingId = null; advOpen = false; savedListScroll = 0;
+    panelOpen = true; view = v || 'main'; lastView = view; editingId = null; movingId = null; advOpen = false; savedListScroll = 0;
     renderPanel();
     $('pbody').scrollTop = 0;
     $('scrim').style.display = 'block';
@@ -794,7 +796,7 @@
   function closePanel() {
     if (!panelOpen) return;
     var a = document.activeElement; if (a && a.blur) a.blur();
-    panelOpen = false; editingId = null;
+    panelOpen = false; editingId = null; movingId = null;
     $('panel').classList.remove('open');
     $('scrim').style.display = 'none';
     lastTouch = now();
@@ -986,7 +988,7 @@
         draft = blankDraft();
         changed(); renderPanel();
       };
-      box.appendChild(el('div', { cls: 'note', text: 'To add sub-items, add the item, then tap its \u270e.' }));
+      box.appendChild(el('div', { cls: 'note', text: 'To add sub-items, add the item, then tap it in the list.' }));
       box.appendChild(el('div', { style: 'margin-top:6px' }, [
         btn('+ Add to top', 'green', function () { add(true); }),
         btn('+ Add to bottom', 'green', function () { add(false); })
@@ -1005,8 +1007,10 @@
     if (advOpen) advancedView(L, l);
 
     /* --- the items --- */
+    if (movingId && itemIndex(l, movingId) >= 0) return moveInto(b, l);
+    movingId = null;
     b.appendChild(el('h3', { text: 'Items on ' + l.name }));
-    b.appendChild(el('div', { cls: 'note', text: 'Tap an item to hide or show it. \u270e edits it in the box on the left. \u2195 Move, then tap where it should go.' }));
+    b.appendChild(el('div', { cls: 'note', text: 'Tap an item to edit it in the box on the left. \ud83d\udc41 hides or shows it. \u2195 Move, then tap where it should go.' }));
     if (!l.items.length) b.appendChild(el('div', { cls: 'note', text: 'No items yet.' }));
     l.items.forEach(function (it) {
       var tags = [badgeEl(it.who), it.text];
@@ -1015,9 +1019,10 @@
       if (it.nb && target) tags.push(el('span', { cls: 'tag', text: '\u263E night-before' }));
       if (it.once) tags.push(el('span', { cls: 'tag', text: 'one-time' }));
       if (it.hidden) tags.push(el('span', { cls: 'tag', text: 'hidden' }));
-      var lbl = el('div', { cls: 'lbl', onclick: function () { it.hidden = !it.hidden; changed(); renderPanel(); } }, tags);
-      var mv = el('button', { cls: 'mv', text: '\u2195 Move', onclick: function () { editingId = null; go('move', it.id); } });
-      var pen = el('button', { cls: 'pen', text: '\u270e', onclick: function () { startEditing(it.id); } });
+      var lbl = el('div', { cls: 'lbl', onclick: function () { startEditing(it.id); } }, tags);
+      var mv = el('button', { cls: 'mv', text: '\u2195 Move', onclick: function () { movingId = it.id; renderPanel(); } });
+      var pen = el('button', { cls: 'pen eye' + (it.hidden ? ' off' : ''), text: '\ud83d\udc41',
+        onclick: function () { it.hidden = !it.hidden; changed(); renderPanel(); } });
       b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : '') + (it.id === editingId ? ' editing' : '') }, [mv, lbl, pen]));
     });
 
@@ -1132,7 +1137,7 @@
       b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee;margin-top:14px',
         text: 'No switches yet. A switch is a group of items that only some days need, like \u201cErrands\u201d (cooler, cash) or \u201cN school\u201d (his lunch and backpack).' }));
       b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee',
-        text: 'Make one here, then put items on it from their \u270e edit box in Settings. Items not on any switch show every day, like now.' }));
+        text: 'Make one here, then put items on it by tapping them in Settings. Items not on any switch show every day, like now.' }));
       b.appendChild(el('div', null, [newSwitchTile('swbig new', false, function () { render(); renderPanel(); })]));
     } else {
       b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee;margin-top:14px',
@@ -1201,6 +1206,32 @@
     }
     for (k in state.weekdays) if (state.weekdays.hasOwnProperty(k)) { var w = state.weekdays[k], y = w.indexOf(id); if (y >= 0) w.splice(y, 1); }
     for (k in state.plans) if (state.plans.hasOwnProperty(k)) { var p = state.plans[k], z = p.indexOf(id); if (z >= 0) p.splice(z, 1); }
+  }
+
+  /* ---------- move, inside the right-hand column ---------- */
+  function moveInto(b, l) {
+    var it = l.items[itemIndex(l, movingId)];
+    b.appendChild(el('h3', { text: 'Moving: ' + it.text }));
+    b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee',
+      text: 'Tap the item that \u201c' + it.text + '\u201d should go above.' }));
+    b.appendChild(btn('Cancel', 'gray', function () { movingId = null; renderPanel(); }));
+    function place(beforeId) {
+      var from = itemIndex(l, it.id);
+      var moving = l.items.splice(from, 1)[0];
+      var to = beforeId ? itemIndex(l, beforeId) : l.items.length;
+      l.items.splice(to, 0, moving);
+      movingId = null;
+      changed(); renderPanel();
+    }
+    l.items.forEach(function (x) {
+      if (x.id === it.id) {
+        b.appendChild(el('div', { cls: 'erow movingItem' }, [el('div', { cls: 'lbl', style: 'padding-left:12px' }, [badgeEl(x.who), x.text + '  (moving)'])]));
+        return;
+      }
+      b.appendChild(el('div', { cls: 'erow target', onclick: function () { place(x.id); } },
+        [el('div', { cls: 'lbl', style: 'padding-left:12px' }, [badgeEl(x.who), x.text])]));
+    });
+    b.appendChild(el('div', { style: 'margin-top:10px' }, [btn('Put it at the very bottom', 'green', function () { place(null); })]));
   }
 
   /* ---------- move: tap Move, then tap where it goes ---------- */
