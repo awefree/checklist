@@ -1,263 +1,823 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Checklist</title>
 <style>
-  * { box-sizing: border-box; }
-  body { background: #000; color: #eee; font-family: sans-serif;
-         height: 100vh; margin: 0; overflow: hidden; }
-  #app { display: flex; flex-direction: column; height: 100vh; }
-  #tabs { display: flex; gap: 4px; padding: 8px 12px; background: #16213e; }
-  #tabs button { background: #0f3460; border: none; color: #eee;
-                 padding: 8px 16px; border-radius: 6px; font-size: 1rem; }
-  #tabs button.active { background: #e94560; }
-  #content { flex: 1; display: flex; justify-content: center;
-             align-items: center; padding: 20px; }
-  #list { width: 100%; max-width: 600px; display: none; }
-  #list h2 { text-align: center; margin-bottom: 1em; }
-  .item { display: flex; align-items: center; cursor: pointer;
-          transition: all 0.4s ease; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(0,0,0,0); }
+  html, body { margin: 0; background: #000; color: #eee; font-family: -apple-system, Helvetica, Arial, sans-serif; }
+  button { font-family: inherit; touch-action: manipulation; cursor: pointer; }
+
+  /* ---------- top bar ---------- */
+  #top { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+         padding: 8px 10px; background: #16213e; position: -webkit-sticky; position: sticky; top: 0; z-index: 5; }
+  #tabs { -webkit-flex: 1; flex: 1; white-space: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #tabs button { background: #0f3460; border: none; color: #eee; padding: 10px 18px; border-radius: 8px;
+                 font-size: 1.05rem; margin-right: 6px; }
+  #tabs button.active { background: #e94560; color: #fff; }
+  .topbtn { background: #0f3460; border: none; color: #eee; padding: 10px 14px; border-radius: 8px;
+            font-size: 1.05rem; margin-left: 6px; white-space: nowrap; }
+
+  /* ---------- the checklist ---------- */
+  #main { padding: 14px 20px 120px; max-width: 760px; margin: 0 auto; }
+  #title { text-align: center; margin: 0.3em 0 0.5em; font-weight: bold; }
+  #items.two-col { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 20px; }
+  .item { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+          cursor: pointer; touch-action: manipulation; color: #e94560; padding: 0.12em 0.15em; border-radius: 8px;
+          -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+          transition: color 0.3s ease, opacity 0.3s ease, background 0.3s ease; }
+  .item:active { background: rgba(255,255,255,0.06); }
   .item.checked { color: #4caf50; opacity: 0.7; }
-  .item:not(.checked) { color: #e94560; }
-  .item input { width: 1.5rem; height: 1.5rem; margin-right: 12px; }
-  #items.two-col { display: grid; grid-template-columns: 1fr 1fr; }
-  #gear { position: fixed; bottom: 16px; right: 16px; width: 48px;
-          height: 48px; border-radius: 50%; background: #0f3460;
-          border: none; color: #eee; font-size: 1.5rem; cursor: pointer; display: none; }
-  #panel { position: fixed; top: 0; right: -320px; width: 300px;
-           height: 100vh; background: #16213e; padding: 20px;
-           transition: right 0.3s; overflow-y: auto; z-index: 10; }
+  .box { -webkit-flex: none; flex: none; width: 0.95em; height: 0.95em; border: 0.09em solid currentColor;
+         border-radius: 0.15em; margin-right: 0.4em; position: relative; }
+  .item.checked .box:after { content: ''; position: absolute; left: 0.27em; top: 0.06em; width: 0.25em; height: 0.5em;
+         border: solid currentColor; border-width: 0 0.09em 0.09em 0; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+  .badge { -webkit-flex: none; flex: none; display: inline-block; min-width: 0.85em; height: 0.85em; line-height: 0.85em;
+           border-radius: 0.43em; font-size: 0.62em; font-weight: bold; text-align: center; margin-right: 0.35em; padding: 0 0.12em; }
+  .txt { -webkit-flex: 1; flex: 1; }
+  .once { font-size: 0.42em; color: #999; border: 1px solid #555; border-radius: 6px; padding: 1px 6px;
+          margin-left: 0.5em; vertical-align: middle; white-space: nowrap; }
+  #emptyMsg { text-align: center; color: #888; font-size: 1.2rem; margin-top: 2em; display: none; }
+
+  /* ---------- undo strip ---------- */
+  #undo { position: fixed; left: 50%; bottom: 16px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+          background: #222b45; border: 1px solid #3a4670; border-radius: 12px; padding: 10px 10px 10px 18px;
+          font-size: 1.2rem; display: none; z-index: 20; white-space: nowrap; max-width: 94%; }
+  #undo span { display: inline-block; max-width: 520px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  #undo button { background: #e94560; color: #fff; border: none; border-radius: 8px; padding: 10px 18px;
+                 font-size: 1.1rem; margin-left: 14px; vertical-align: middle; }
+
+  /* ---------- sleep screen ---------- */
+  #sleep { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 100; display: none; }
+
+  /* ---------- settings panel ---------- */
+  #scrim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 9; display: none; }
+  #panel { position: fixed; top: 0; bottom: 0; right: -520px; width: 500px; max-width: 100%; background: #16213e;
+           transition: right 0.3s; z-index: 10; display: -webkit-flex; display: flex;
+           -webkit-flex-direction: column; flex-direction: column; }
   #panel.open { right: 0; }
-  #panel h3 { margin-top: 0; }
-  #panel label { display: block; margin: 8px 0 4px; font-size: 0.9rem; }
-  #panel input[type=range] { width: 100%; }
-  #panel input[type=text], #panel input[type=number] {
-    width: 100%; padding: 8px; background: #0f3460; color: #eee;
-    border: 1px solid #333; border-radius: 4px; font-size: 1rem; }
-  #panel button { margin: 4px 2px; padding: 6px 12px; border: none;
-                  border-radius: 4px; cursor: pointer; font-size: 0.9rem; }
-  .btn-add { background: #4caf50; color: #fff; }
-  .btn-new { background: #0f3460; color: #eee; }
-  .btn-del { background: #e94560; color: #fff; }
-  .btn-close { background: #555; color: #fff; width: 100%; margin-top: 16px; }
-  #newItem { margin-top: 8px; }
-  #listItems { margin-top: 8px; }
-  #listItems .edit-item { display: flex; align-items: center; margin: 4px 0; gap: 4px; }
-  #listItems .edit-item input[type=text] { flex: 1; padding: 4px; background: #0f3460;
-    color: #eee; border: 1px solid #333; border-radius: 4px; font-size: 0.9rem; }
-  #listItems .edit-item input[type=checkbox] { width: 1.2rem; height: 1.2rem; }
-  #listItems .edit-item .arrow { background: #0f3460; color: #eee;
-    border: none; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-  #listItems .edit-item .del { background: #e94560; color: #fff;
-    border: none; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-  .toggle-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-  .toggle-row input { width: 1.2rem; height: 1.2rem; }
-  .toggle-row span { font-size: 0.9rem; }
+  #phead { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+           padding: 12px 14px; background: #0f1a33; border-bottom: 1px solid #2a3558; }
+  #ptitle { -webkit-flex: 1; flex: 1; font-size: 1.15rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #doneBtn { background: #4caf50; color: #fff; border: none; border-radius: 8px; padding: 12px 30px; font-size: 1.15rem; font-weight: bold; }
+  #pbody { -webkit-flex: 1; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px 60px; }
+  #pbody h3 { margin: 22px 0 8px; font-size: 1.05rem; color: #9fb0e0; text-transform: uppercase; letter-spacing: 0.05em; }
+  #pbody label.f { display: block; margin: 10px 0 4px; font-size: 0.95rem; }
+  #pbody input[type=text], #pbody input[type=time], #pbody textarea {
+    width: 100%; padding: 10px; background: #0f3460; color: #eee; border: 1px solid #33406a; border-radius: 6px;
+    font-size: 16px; font-family: inherit; }
+  #pbody input[type=time] { width: auto; min-width: 130px; padding: 6px 8px; }
+  #pbody input[type=range] { width: 100%; }
+  #pbody textarea { height: 260px; font-size: 13px; }
+  .row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 10px 0; font-size: 1rem; }
+  .row input[type=checkbox], .row input[type=radio] { width: 22px; height: 22px; margin: 0 10px 0 0; -webkit-flex: none; flex: none; }
+  .row .sp { -webkit-flex: 1; flex: 1; }
+  .row input[type=time] { margin-left: 10px; }
+  .note { font-size: 0.85rem; color: #98a2c0; margin: 4px 0 8px; }
+  .pbtn { border: none; border-radius: 8px; padding: 11px 16px; font-size: 1rem; margin: 4px 6px 4px 0; background: #0f3460; color: #eee; }
+  .pbtn.green { background: #4caf50; color: #fff; }
+  .pbtn.red { background: #b8323f; color: #fff; }
+  .pbtn.gray { background: #444c63; color: #fff; }
+  .erow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; background: #1d2a4d;
+          border-radius: 8px; margin: 6px 0; min-height: 50px; }
+  .erow .mv { -webkit-flex: none; flex: none; background: #0f3460; color: #cfd8f5; border: none; border-radius: 8px;
+              padding: 0 14px; height: 50px; font-size: 0.95rem; margin-right: 10px; }
+  .erow .lbl { -webkit-flex: 1; flex: 1; padding: 10px 8px 10px 0; font-size: 1.05rem; cursor: pointer; }
+  .erow .badge { font-size: 1.15rem; }
+  .erow .tag { font-size: 0.75rem; color: #98a2c0; border: 1px solid #4a557a; border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
+  .erow.hiddenItem .lbl { color: #7a839e; text-decoration: line-through; }
+  .erow.target { cursor: pointer; border: 2px dashed #4a6bd1; }
+  .erow.target .lbl:before { content: '\2191  put above: '; color: #8fa6ff; font-size: 0.85rem; }
+  .erow.movingItem { opacity: 0.4; }
+  .whobtn { border: 2px solid transparent; border-radius: 10px; padding: 8px 14px; margin: 4px 6px 4px 0; font-size: 1.05rem; font-weight: bold; }
+  .whobtn.sel { border-color: #fff; box-shadow: 0 0 0 2px #fff; }
+  .addrow { display: -webkit-flex; display: flex; }
+  .addrow input { -webkit-flex: 1; flex: 1; }
+  .trashrow { background: #1d2a4d; border-radius: 8px; padding: 8px 10px; margin: 6px 0; display: -webkit-flex; display: flex;
+              -webkit-align-items: center; align-items: center; }
+  .trashrow .sp { -webkit-flex: 1; flex: 1; font-size: 0.98rem; }
+  .trashrow small { color: #98a2c0; display: block; }
+  hr { border: none; border-top: 1px solid #2a3558; margin: 18px 0 0; }
 </style>
 </head>
 <body>
-<div id="app">
+<div id="top">
   <div id="tabs"></div>
-  <div id="content">
-    <div id="list">
-      <h2 id="title"></h2>
-      <div id="items"></div>
-    </div>
-  </div>
+  <button class="topbtn" id="weekBtn">&#128197; Week</button>
+  <button class="topbtn" id="sleepBtn">&#9790; Sleep</button>
+  <button class="topbtn" id="gearBtn">&#9881;</button>
 </div>
-<button id="gear">&#9881;</button>
+<div id="main">
+  <div id="title"></div>
+  <div id="items"></div>
+  <div id="emptyMsg">Nothing on this list yet. Tap &#9881; to add items.</div>
+</div>
+<div id="undo"><span id="undoText"></span><button id="undoBtn">Undo</button></div>
+<div id="scrim"></div>
 <div id="panel">
-  <h3>Settings</h3>
-  <label>List name</label>
-  <input type="text" id="editName">
-  <label>Show at (hour, 24h)</label>
-  <input type="number" id="editShowH" min="0" max="23">
-  <label>Show at (minute)</label>
-  <input type="number" id="editShowM" min="0" max="59">
-  <label>Hide at (hour, 24h)</label>
-  <input type="number" id="editHideH" min="0" max="23">
-  <label>Font size</label>
-  <input type="range" id="editFont" min="1" max="5" step="0.1">
-  <label>Spacing</label>
-  <input type="range" id="editSpace" min="0" max="3" step="0.1">
-  <div class="toggle-row">
-    <input type="checkbox" id="editTwoCol">
-    <span>Two columns</span>
-  </div>
-  <hr>
-  <div style="display:flex;align-items:center;justify-content:space-between;">
-   <h3 style="margin:0;">Items</h3>
-   <button class="btn-close" id="btnClose" style="width:auto;margin:0;">Save</button>
-  </div>   
-  <div id="listItems"></div>
-  <input type="text" id="newItem" placeholder="New item...">
-  <button class="btn-add" id="btnAdd">+ Add</button>
-  <hr>
-  <button class="btn-new" id="btnNewList">+ New List</button>
-  <button class="btn-del" id="btnDelList">Delete This List</button>
+  <div id="phead"><div id="ptitle">Settings</div><button id="doneBtn">Done</button></div>
+  <div id="pbody"></div>
 </div>
+<div id="sleep"></div>
+
 <script>
-var data = JSON.parse(localStorage.getItem('checklists') || 'null');
-if (!data) {
-  data = [{
-    name: 'Morning',
-    showH: 7, showM: 0, hideH: 21,
-    font: 2.5, space: 1, twoCol: false,
-    items: [{text:'Make coffee',hidden:false},{text:'Check email',hidden:false},{text:'Review schedule',hidden:false},{text:'Take meds',hidden:false}]
-  }];
-  save();
-}
-data.forEach(function(l) {
-  l.items = l.items.map(function(item) {
-    return typeof item === 'string' ? {text: item, hidden: false} : item;
-  });
-});
-var active = 0;
-var checks = JSON.parse(localStorage.getItem('checks') || '{}');
+(function () {
+  'use strict';
 
-function save() { localStorage.setItem('checklists', JSON.stringify(data)); }
-function saveChecks() { localStorage.setItem('checks', JSON.stringify(checks)); }
+  /* =========================================================
+     Saved data
+     Saved under a NEW name ('checklist2'). The old page's lists
+     ('checklists' / 'checks') are read once and never changed,
+     so old.html still shows them if this version misbehaves.
+     ========================================================= */
+  var KEY = 'checklist2';
+  var WHO = {
+    A: { bg: '#7CB342', fg: '#000', name: 'Abby' },
+    J: { bg: '#4285F4', fg: '#fff', name: 'JR' },
+    S: { bg: '#F6BF26', fg: '#000', name: 'S' },
+    N: { bg: '#D81B60', fg: '#fff', name: 'N' }
+  };
+  var WHO_ORDER = ['A', 'J', 'S', 'N'];
+  var SETTLE_MS = 1600;      // how long a just-tapped item stays put before moving
+  var TAP_GUARD_MS = 700;    // extra taps this soon after a check are ignored
+  var IDLE_SLEEP_MS = 60000; // a tap-woken screen sleeps after this long untouched
 
-function render() {
-  var d = data[active];
-  document.getElementById('title').textContent = d.name;
-  var tabs = document.getElementById('tabs');
-  tabs.innerHTML = '';
-  data.forEach(function(l, i) {
-    var b = document.createElement('button');
-    b.textContent = l.name;
-    if (i === active) b.className = 'active';
-    b.onclick = function() { active = i; render(); };
-    tabs.appendChild(b);
+  function $(id) { return document.getElementById(id); }
+  function now() { return Date.now(); }
+  function uid() { return 'x' + now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function newList(name) {
+    return { id: uid(), name: name || 'New list', font: 2.5, space: 1, twoCol: false,
+             showOn: false, showT: '05:00', sleepMode: 'manual', sleepT: '09:30',
+             resetOn: false, resetT: '10:00', items: [] };
+  }
+  function guessTiming(l) {
+    if (/morn/i.test(l.name)) {
+      l.showOn = true; l.showT = '05:00'; l.sleepMode = 'time'; l.sleepT = '09:30'; l.resetOn = true; l.resetT = '10:00';
+    } else if (/even|night|bed/i.test(l.name)) {
+      l.showOn = true; l.showT = '18:30'; l.sleepMode = 'manual'; l.resetOn = true; l.resetT = '12:00';
+    }
+  }
+  function newItem(text, once) {
+    return { id: uid(), text: text, hidden: false, who: '', once: !!once, done: 0 };
+  }
+
+  function migrate() {
+    var st = { app: 'checklist', v: 2, lists: [], trash: [], lastReset: {}, slept: {}, activeId: null };
+    var old = null, oldChecks = {};
+    try { old = JSON.parse(localStorage.getItem('checklists') || 'null'); } catch (e) {}
+    try { oldChecks = JSON.parse(localStorage.getItem('checks') || '{}') || {}; } catch (e) {}
+    var t = now();
+    if (old && old.length) {
+      for (var i = 0; i < old.length; i++) {
+        var o = old[i], l = newList(o.name || ('List ' + (i + 1)));
+        if (typeof o.font === 'number') l.font = o.font;
+        if (typeof o.space === 'number') l.space = o.space;
+        l.twoCol = !!o.twoCol;
+        var its = o.items || [];
+        for (var j = 0; j < its.length; j++) {
+          var it = its[j], text = typeof it === 'string' ? it : (it && it.text) || '';
+          var ni = newItem(text, false);
+          ni.hidden = !!(it && it.hidden);
+          if (oldChecks[i + '_' + j]) ni.done = t;
+          l.items.push(ni);
+        }
+        guessTiming(l);
+        st.lists.push(l);
+      }
+    } else {
+      st.lists.push(newList('Morning'));
+      guessTiming(st.lists[0]);
+    }
+    for (var k = 0; k < st.lists.length; k++) st.lastReset[st.lists[k].id] = t;
+    st.activeId = st.lists[0].id;
+    return st;
+  }
+
+  function readState() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    if (!s || !s.lists || !s.lists.length) return null;
+    s.trash = s.trash || []; s.lastReset = s.lastReset || {}; s.slept = s.slept || {};
+    return s;
+  }
+  var state = readState();
+  if (!state) { state = migrate(); save(); }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { alert('Could not save on this iPad. Your last change may be lost.'); }
+  }
+
+  // If another tab of this page changes the lists, pick up its version.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KEY) return;
+    var s = readState();
+    if (s) { state = s; render(); if (panelOpen) renderPanel(); }
   });
-  var items = document.getElementById('items');
-  items.innerHTML = '';
-  items.className = d.twoCol ? 'two-col' : '';
-  var visible = d.items.map(function(t, i) { return {t: t, i: i}; })
-    .filter(function(o) { return !o.t.hidden; });
-  var unchecked = visible.filter(function(o) { return !checks[active + '_' + o.i]; });
-  var checked = visible.filter(function(o) { return checks[active + '_' + o.i]; });
-  unchecked.concat(checked).forEach(function(o) {
-    var div = document.createElement('div');
-    div.className = 'item' + (checks[active + '_' + o.i] ? ' checked' : '');
-    var box = document.createElement('input');
-    box.type = 'checkbox';
-    box.checked = !!checks[active + '_' + o.i];
-    box.addEventListener('change', function() {
-      checks[active + '_' + o.i] = box.checked;
-      saveChecks();
-      render();
+
+  function activeList() {
+    for (var i = 0; i < state.lists.length; i++) if (state.lists[i].id === state.activeId) return state.lists[i];
+    state.activeId = state.lists[0].id;
+    return state.lists[0];
+  }
+  function listById(id) {
+    for (var i = 0; i < state.lists.length; i++) if (state.lists[i].id === id) return state.lists[i];
+    return null;
+  }
+  function itemIndex(l, id) {
+    for (var i = 0; i < l.items.length; i++) if (l.items[i].id === id) return i;
+    return -1;
+  }
+
+  /* =========================================================
+     Times: "comes up at", "goes to sleep at", "resets at"
+     ========================================================= */
+  function hm(t) { var p = String(t || '0:0').split(':'); return [parseInt(p[0], 10) || 0, parseInt(p[1], 10) || 0]; }
+  function occOnDayOf(t, ms) { var a = hm(t), d = new Date(ms); d.setHours(a[0], a[1], 0, 0); return d.getTime(); }
+  function shiftDay(ms, n) { var d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); }
+  function lastOcc(t, ms) { var x = occOnDayOf(t, ms); return x > ms ? shiftDay(x, -1) : x; }
+  function nextAfter(t, ms) { var x = occOnDayOf(t, ms); return x <= ms ? shiftDay(x, 1) : x; }
+
+  // When the list's time window most recently opened, if it is still open (ignoring Sleep taps).
+  function naturalWindow(l, t) {
+    if (!l.showOn) return null;
+    var s = lastOcc(l.showT, t);
+    if (l.sleepMode === 'time') {
+      if (t >= nextAfter(l.sleepT, s)) return null;
+    } else {
+      // "only when I tap Sleep": also ends when another list comes up after it
+      for (var i = 0; i < state.lists.length; i++) {
+        var o = state.lists[i];
+        if (o !== l && o.showOn && lastOcc(o.showT, t) > s) return null;
+      }
+    }
+    return s;
+  }
+  function openWindow(l, t) {
+    var s = naturalWindow(l, t);
+    if (s === null) return null;
+    if ((state.slept[l.id] || 0) >= s) return null;
+    return s;
+  }
+  function scheduled(t) {
+    var best = null, bestS = -1;
+    for (var i = 0; i < state.lists.length; i++) {
+      var s = openWindow(state.lists[i], t);
+      if (s !== null && s > bestS) { best = state.lists[i]; bestS = s; }
+    }
+    return best ? { list: best, s: bestS } : null;
+  }
+
+  /* =========================================================
+     Resets
+     ========================================================= */
+  function resetList(l) {
+    var keep = [];
+    for (var i = 0; i < l.items.length; i++) {
+      var it = l.items[i];
+      if (it.once && it.done) continue;   // finished one-time items go away
+      it.done = 0;
+      keep.push(it);
+    }
+    l.items = keep;
+    state.lastReset[l.id] = now();
+  }
+  function doResets(t) {
+    var changed = false;
+    for (var i = 0; i < state.lists.length; i++) {
+      var l = state.lists[i];
+      if (!l.resetOn) continue;
+      if ((state.lastReset[l.id] || 0) < lastOcc(l.resetT, t)) { resetList(l); changed = true; }
+    }
+    if (changed) { save(); render(); if (panelOpen) renderPanel(); }
+  }
+
+  /* =========================================================
+     Main checklist
+     ========================================================= */
+  var settling = {};     // item id -> time it was tapped
+  var lastToggle = 0, ignoreUntil = 0;
+
+  function badgeEl(who) {
+    var w = WHO[who];
+    if (!w) return null;
+    var b = document.createElement('span');
+    b.className = 'badge';
+    b.style.background = w.bg; b.style.color = w.fg;
+    b.textContent = who;
+    return b;
+  }
+
+  function render() {
+    var l = activeList();
+    var tabs = $('tabs');
+    tabs.innerHTML = '';
+    state.lists.forEach(function (x) {
+      var b = document.createElement('button');
+      b.textContent = x.name;
+      if (x === l) b.className = 'active';
+      b.onclick = function () { state.activeId = x.id; save(); render(); };
+      tabs.appendChild(b);
     });
-    div.appendChild(box);
-    div.appendChild(document.createTextNode(o.t.text));
-    items.appendChild(div);
-  });
-  items.style.fontSize = d.font + 'rem';
-  items.querySelectorAll('.item').forEach(function(el) {
-    el.style.margin = (d.space * 0.5) + 'em 0';
-  });
-  document.getElementById('title').style.fontSize = (d.font + 0.5) + 'rem';
-}
 
-function tick() {
-  var d = data[active];
-  var now = new Date();
-  var h = now.getHours(), m = now.getMinutes();
-  var show = (h > d.showH || (h === d.showH && m >= d.showM)) && h < d.hideH;
-  document.getElementById('list').style.display = show ? 'block' : 'none';
-  document.getElementById('tabs').style.display = show ? 'flex' : 'none';
-}
-setInterval(tick, 1000);
-tick();
+    $('title').textContent = l.name;
+    $('title').style.fontSize = (l.font + 0.4) + 'rem';
+    var box = $('items');
+    box.innerHTML = '';
+    box.className = l.twoCol ? 'two-col' : '';
+    box.style.fontSize = l.font + 'rem';
 
-document.addEventListener('touchstart', function(e) {
-  if (e.target.closest('#panel') || e.target.closest('#gear')) return;
-  var g = document.getElementById('gear');
-  g.style.display = 'block';
-  clearTimeout(g._t);
-  g._t = setTimeout(function() { g.style.display = 'none'; }, 3000);
-});
+    var t = now(), top = [], bottom = [], wait = false;
+    for (var i = 0; i < l.items.length; i++) {
+      var it = l.items[i];
+      if (it.hidden) continue;
+      var isDone = !!it.done;
+      var recent = settling[it.id] && t - settling[it.id] < SETTLE_MS;
+      if (recent) wait = true;
+      // a just-tapped item stays in the group it was in until it settles
+      var goesDown = recent ? !isDone : isDone;
+      (goesDown ? bottom : top).push(it);
+    }
+    var all = top.concat(bottom);
+    for (var k = 0; k < all.length; k++) box.appendChild(rowEl(all[k], l));
+    $('emptyMsg').style.display = all.length ? 'none' : 'block';
+    if (wait) { clearTimeout(render._t); render._t = setTimeout(render, SETTLE_MS); }
+  }
 
-var panel = document.getElementById('panel');
-document.getElementById('gear').onclick = function(e) {
-  e.stopPropagation();
-  var d = data[active];
-  document.getElementById('editName').value = d.name;
-  document.getElementById('editShowH').value = d.showH;
-  document.getElementById('editShowM').value = d.showM;
-  document.getElementById('editHideH').value = d.hideH;
-  document.getElementById('editFont').value = d.font;
-  document.getElementById('editSpace').value = d.space;
-  document.getElementById('editTwoCol').checked = d.twoCol;
-  panelOnclick();
-  panel.classList.add('open');
-};
-function panelOnclick() {
-  var d = data[active];
-  var li = document.getElementById('listItems');
-  li.innerHTML = '';
-  d.items.forEach(function(item, i) {
-    var row = document.createElement('div');
-    row.className = 'edit-item';
-    var up = document.createElement('button');
-    up.className = 'arrow'; up.textContent = '\u2191';
-    up.onclick = function() {
-      if (i === 0) return;
-      var t = d.items[i-1]; d.items[i-1] = d.items[i]; d.items[i] = t;
-      save(); render(); panelOnclick();
-    };
-    var down = document.createElement('button');
-    down.className = 'arrow'; down.textContent = '\u2193';
-    down.onclick = function() {
-      if (i === d.items.length - 1) return;
-      var t = d.items[i+1]; d.items[i+1] = d.items[i]; d.items[i] = t;
-      save(); render(); panelOnclick();
-    };
-    var inp = document.createElement('input');
-    inp.type = 'text'; inp.value = item.text;
-    inp.onchange = function() { d.items[i].text = inp.value; save(); render(); panelOnclick(); };
-    var vis = document.createElement('input');
-    vis.type = 'checkbox'; vis.checked = !item.hidden;
-    vis.onchange = function() { d.items[i].hidden = !vis.checked; save(); render(); panelOnclick(); };
-    var del = document.createElement('button');
-    del.className = 'del'; del.textContent = '\u00d7';
-    del.onclick = function() { d.items.splice(i, 1); save(); render(); panelOnclick(); };
-    row.appendChild(up); row.appendChild(down);
-    row.appendChild(inp); row.appendChild(vis); row.appendChild(del);
-    li.appendChild(row);
-  });
-}
-document.getElementById('btnClose').onclick = function() {
-  var d = data[active];
-  d.name = document.getElementById('editName').value;
-  d.showH = parseInt(document.getElementById('editShowH').value) || 0;
-  d.showM = parseInt(document.getElementById('editShowM').value) || 0;
-  d.hideH = parseInt(document.getElementById('editHideH').value) || 23;
-  d.font = parseFloat(document.getElementById('editFont').value);
-  d.space = parseFloat(document.getElementById('editSpace').value);
-  d.twoCol = document.getElementById('editTwoCol').checked;
-  save(); render();
-  panel.classList.remove('open');
-};
-document.getElementById('btnAdd').onclick = function() {
-  var v = document.getElementById('newItem').value.trim();
-  if (v) { data[active].items.push({text: v, hidden: false});
-           document.getElementById('newItem').value = '';
-           save(); render(); panelOnclick(); }
-};
-document.getElementById('btnNewList').onclick = function() {
-  data.push({ name: 'List ' + (data.length + 1), showH: 7, showM: 0,
-              hideH: 21, font: 2.5, space: 1, twoCol: false, items: [] });
-  active = data.length - 1;
-  save(); render(); panelOnclick();
-};
-document.getElementById('btnDelList').onclick = function() {
-  if (data.length <= 1) return;
-  data.splice(active, 1);
-  active = 0;
-  save(); render(); panelOnclick();
-};
-render();
+  function rowEl(it, l) {
+    var d = document.createElement('div');
+    d.className = 'item' + (it.done ? ' checked' : '');
+    d.style.margin = (l.space * 0.5) + 'em 0';
+    var bx = document.createElement('span'); bx.className = 'box'; d.appendChild(bx);
+    var b = badgeEl(it.who); if (b) d.appendChild(b);
+    var tx = document.createElement('span'); tx.className = 'txt'; tx.textContent = it.text;
+    if (it.once) { var o = document.createElement('span'); o.className = 'once'; o.textContent = 'one-time'; tx.appendChild(o); }
+    d.appendChild(tx);
+    d.onclick = function () { toggle(l, it.id); };
+    return d;
+  }
+
+  function toggle(l, id) {
+    var t = now();
+    if (t < ignoreUntil || t - lastToggle < TAP_GUARD_MS) return;
+    var i = itemIndex(l, id);
+    if (i < 0) return;
+    var it = l.items[i], prev = it.done;
+    it.done = prev ? 0 : t;
+    lastToggle = t;
+    settling[id] = t;
+    save();
+    showUndo(l, it, prev);
+    render();
+  }
+
+  /* ---------- undo strip ---------- */
+  var undoInfo = null, undoTimer = null;
+  function showUndo(l, it, prev) {
+    undoInfo = { listId: l.id, itemId: it.id, prev: prev };
+    $('undoText').textContent = (it.done ? '\u2713 Checked: ' : 'Unchecked: ') + it.text;
+    $('undo').style.display = 'block';
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, 7000);
+  }
+  function hideUndo() { $('undo').style.display = 'none'; undoInfo = null; }
+  $('undoBtn').onclick = function () {
+    if (!undoInfo) return;
+    var l = listById(undoInfo.listId);
+    var i = l ? itemIndex(l, undoInfo.itemId) : -1;
+    if (i >= 0) {
+      l.items[i].done = undoInfo.prev;
+      settling[undoInfo.itemId] = now();
+      lastToggle = 0;
+      save(); render();
+    }
+    hideUndo();
+  };
+
+  /* =========================================================
+     Sleep / wake
+     ========================================================= */
+  var awake = true, wakeReason = 'manual', lastTouch = now(), lastSchedKey = '', panelOpen = false;
+
+  function goSleep() {
+    awake = false;
+    closePanel();
+    hideUndo();
+    $('sleep').style.display = 'block';
+  }
+  function wake(reason) {
+    awake = true; wakeReason = reason; lastTouch = now();
+    ignoreUntil = now() + 600;
+    $('sleep').style.display = 'none';
+    render();
+  }
+  // Which list to show when someone taps the black screen
+  function pickOnWake(t) {
+    var sc = scheduled(t);
+    if (sc) return sc.list;
+    var best = null, bestS = -1, i, s;
+    for (i = 0; i < state.lists.length; i++) {          // a list put to sleep early, still in its hours
+      s = naturalWindow(state.lists[i], t);
+      if (s !== null && s > bestS) { best = state.lists[i]; bestS = s; }
+    }
+    if (best) return best;
+    var soon = Infinity;
+    for (i = 0; i < state.lists.length; i++) {          // otherwise the next one coming up
+      var l = state.lists[i];
+      if (!l.showOn) continue;
+      s = nextAfter(l.showT, t);
+      if (s < soon) { soon = s; best = l; }
+    }
+    return best || activeList();
+  }
+  function wakeByTap(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (awake) return;
+    state.activeId = pickOnWake(now()).id;
+    wake('manual');
+  }
+  $('sleep').addEventListener('touchstart', wakeByTap, false);
+  $('sleep').addEventListener('mousedown', wakeByTap, false);
+
+  $('sleepBtn').onclick = function () {
+    var sc = scheduled(now());
+    if (sc) state.slept[sc.list.id] = now();
+    save();
+    goSleep();
+  };
+
+  document.addEventListener('touchstart', function () { lastTouch = now(); }, true);
+  document.addEventListener('mousedown', function () { lastTouch = now(); }, true);
+
+  function tick() {
+    var t = now();
+    doResets(t);
+    var sc = scheduled(t);
+    if (sc) {
+      var key = sc.list.id + '@' + sc.s;
+      if (key !== lastSchedKey) {               // a list's time just came: bring it up
+        lastSchedKey = key;
+        state.activeId = sc.list.id; save();
+        if (awake) { wakeReason = 'sched'; render(); } else wake('sched');
+      } else if (awake) {
+        wakeReason = 'sched';
+      }
+    } else {
+      lastSchedKey = '';
+      if (awake && wakeReason === 'sched') wakeReason = 'manual';
+      if (awake && wakeReason === 'manual' && !panelOpen && t - lastTouch > IDLE_SLEEP_MS) goSleep();
+    }
+  }
+
+  $('weekBtn').onclick = function () { save(); location.href = '../our-week/?from=checklist'; };
+
+  /* =========================================================
+     Settings panel
+     ========================================================= */
+  var view = 'main', viewArg = null;
+
+  function el(tag, props, kids) {
+    var e = document.createElement(tag), k;
+    if (props) for (k in props) {
+      if (!props.hasOwnProperty(k)) continue;
+      var v = props[k];
+      if (k === 'text') e.textContent = v;
+      else if (k === 'cls') e.className = v;
+      else if (k === 'style') e.style.cssText = v;
+      else if (k === 'type') e.type = v;
+      else if (k === 'value' || k === 'checked' || k === 'name' || k === 'placeholder') e[k] = v;
+      else if (k.slice(0, 2) === 'on') e[k] = v;
+      else e.setAttribute(k, v);
+    }
+    if (kids) for (var i = 0; i < kids.length; i++) {
+      if (kids[i] === null || kids[i] === undefined) continue;
+      e.appendChild(typeof kids[i] === 'string' ? document.createTextNode(kids[i]) : kids[i]);
+    }
+    return e;
+  }
+  function btn(text, cls, fn) { return el('button', { cls: 'pbtn ' + (cls || ''), text: text, onclick: fn }); }
+  function go(v, arg) { view = v; viewArg = arg || null; renderPanel(); $('pbody').scrollTop = 0; }
+  function changed() { save(); render(); }
+
+  function openPanel() {
+    panelOpen = true; view = 'main';
+    renderPanel();
+    $('scrim').style.display = 'block';
+    $('panel').className = 'open';
+  }
+  function closePanel() {
+    if (!panelOpen) return;
+    var a = document.activeElement; if (a && a.blur) a.blur();
+    panelOpen = false;
+    $('panel').className = '';
+    $('scrim').style.display = 'none';
+    lastTouch = now();
+    render();
+  }
+  $('gearBtn').onclick = openPanel;
+  $('doneBtn').onclick = function () {
+    if (view === 'main') closePanel(); else go('main');
+  };
+
+  function renderPanel() {
+    var b = $('pbody'), l = activeList();
+    b.innerHTML = '';
+    $('doneBtn').textContent = view === 'main' ? 'Done' : 'Back';
+    if (view === 'item') return itemView(b, l);
+    if (view === 'move') return moveView(b, l);
+    if (view === 'backup') return backupView(b);
+    if (view === 'restore') return restoreView(b);
+    if (view === 'trash') return trashView(b);
+    mainView(b, l);
+  }
+
+  function mainView(b, l) {
+    $('ptitle').textContent = 'Settings: ' + l.name;
+
+    /* --- items first: that's what gets used most --- */
+    b.appendChild(el('h3', { text: 'Items' }));
+    var addIn = el('input', { type: 'text', placeholder: 'New item\u2026' });
+    var onceChk = el('input', { type: 'checkbox' });
+    function add(atTop) {
+      var v = addIn.value.replace(/^\s+|\s+$/g, '');
+      if (!v) { addIn.focus(); return; }
+      var it = newItem(v, onceChk.checked);
+      if (atTop) l.items.unshift(it); else l.items.push(it);
+      changed(); renderPanel();
+    }
+    b.appendChild(el('div', { cls: 'addrow' }, [addIn]));
+    b.appendChild(el('label', { cls: 'row' }, [onceChk, el('span', { cls: 'sp', text: 'One-time item (goes away at the next reset once it\u2019s checked)' })]));
+    b.appendChild(el('div', null, [btn('+ Add to top', 'green', function () { add(true); }), btn('+ Add to bottom', 'green', function () { add(false); })]));
+    b.appendChild(el('div', { cls: 'note', text: 'Tap an item to change it, give it a badge, hide it or delete it. Tap Move, then tap where it should go.' }));
+    if (!l.items.length) b.appendChild(el('div', { cls: 'note', text: 'No items yet.' }));
+    l.items.forEach(function (it) {
+      var lbl = el('div', { cls: 'lbl', onclick: function () { go('item', it.id); } }, [badgeEl(it.who), it.text,
+        it.once ? el('span', { cls: 'tag', text: 'one-time' }) : null,
+        it.hidden ? el('span', { cls: 'tag', text: 'hidden' }) : null]);
+      var mv = el('button', { cls: 'mv', text: '\u2195 Move', onclick: function () { go('move', it.id); } });
+      b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : '') }, [mv, lbl]));
+    });
+
+    /* --- timing --- */
+    b.appendChild(el('h3', { text: 'Timing' }));
+    var showChk = el('input', { type: 'checkbox', checked: !!l.showOn, onchange: function () { l.showOn = showChk.checked; changed(); } });
+    var showT = el('input', { type: 'time', value: l.showT, onchange: function () { if (showT.value) { l.showT = showT.value; changed(); } } });
+    b.appendChild(el('div', { cls: 'row' }, [showChk, el('span', { text: 'Comes up on its own at' }), showT]));
+
+    b.appendChild(el('div', { cls: 'note', text: 'Goes to sleep:' }));
+    var rT = el('input', { type: 'radio', name: 'slp', checked: l.sleepMode === 'time', onchange: function () { if (rT.checked) { l.sleepMode = 'time'; changed(); } } });
+    var sleepT = el('input', { type: 'time', value: l.sleepT, onchange: function () { if (sleepT.value) { l.sleepT = sleepT.value; changed(); } } });
+    b.appendChild(el('div', { cls: 'row' }, [rT, el('span', { text: 'at' }), sleepT]));
+    var rM = el('input', { type: 'radio', name: 'slp', checked: l.sleepMode !== 'time', onchange: function () { if (rM.checked) { l.sleepMode = 'manual'; changed(); } } });
+    b.appendChild(el('label', { cls: 'row' }, [rM, el('span', { cls: 'sp', text: 'Only when someone taps Sleep' })]));
+
+    var resetChk = el('input', { type: 'checkbox', checked: !!l.resetOn, onchange: function () {
+      l.resetOn = resetChk.checked; state.lastReset[l.id] = now(); changed(); } });
+    var resetT = el('input', { type: 'time', value: l.resetT, onchange: function () {
+      if (resetT.value) { l.resetT = resetT.value; state.lastReset[l.id] = now(); changed(); } } });
+    b.appendChild(el('div', { cls: 'row' }, [resetChk, el('span', { text: 'Resets on its own at' }), resetT]));
+    b.appendChild(el('div', { cls: 'note', text: 'A reset turns every item back to red and removes finished one-time items. Anything checked after the reset (like outfits laid out the night before) stays green.' }));
+    b.appendChild(btn('Reset this list now', 'gray', function () {
+      if (!confirm('Turn every item on \u201c' + l.name + '\u201d back to red?\n\nFinished one-time items will be removed.')) return;
+      resetList(l); changed(); renderPanel();
+    }));
+
+    /* --- look --- */
+    b.appendChild(el('h3', { text: 'This list' }));
+    b.appendChild(el('label', { cls: 'f', text: 'List name' }));
+    var nameIn = el('input', { type: 'text', value: l.name });
+    nameIn.oninput = function () { l.name = nameIn.value; $('ptitle').textContent = 'Settings: ' + l.name; save(); render(); };
+    b.appendChild(nameIn);
+    b.appendChild(el('label', { cls: 'f', text: 'Text size' }));
+    var fontIn = el('input', { type: 'range', min: '1', max: '5', step: '0.1', value: String(l.font) });
+    fontIn.oninput = fontIn.onchange = function () { l.font = parseFloat(fontIn.value); changed(); };
+    b.appendChild(fontIn);
+    b.appendChild(el('label', { cls: 'f', text: 'Spacing' }));
+    var spIn = el('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(l.space) });
+    spIn.oninput = spIn.onchange = function () { l.space = parseFloat(spIn.value); changed(); };
+    b.appendChild(spIn);
+    var twoChk = el('input', { type: 'checkbox', checked: !!l.twoCol, onchange: function () { l.twoCol = twoChk.checked; changed(); } });
+    b.appendChild(el('label', { cls: 'row' }, [twoChk, el('span', { cls: 'sp', text: 'Two columns' })]));
+
+    /* --- lists --- */
+    b.appendChild(el('h3', { text: 'Lists' }));
+    b.appendChild(btn('+ New list', '', function () {
+      var nl = newList('New list');
+      state.lists.push(nl); state.lastReset[nl.id] = now(); state.activeId = nl.id;
+      changed(); renderPanel();
+    }));
+    b.appendChild(btn('Duplicate this list', '', function () {
+      var c = clone(l);
+      c.id = uid(); c.name = l.name + ' copy'; c.showOn = false;
+      for (var i = 0; i < c.items.length; i++) { c.items[i].id = uid(); c.items[i].done = 0; }
+      var at = state.lists.indexOf(l) + 1;
+      state.lists.splice(at, 0, c); state.lastReset[c.id] = now(); state.activeId = c.id;
+      changed(); renderPanel();
+      alert('Made \u201c' + c.name + '\u201d. It won\u2019t come up on its own until you turn that on under Timing.');
+    }));
+
+    /* --- backup & trash --- */
+    b.appendChild(el('h3', { text: 'Backup & Trash' }));
+    b.appendChild(btn('\u2709 Email a backup', 'green', emailBackup));
+    b.appendChild(btn('Show backup text', '', function () { go('backup'); }));
+    b.appendChild(btn('Restore from a backup', '', function () { go('restore'); }));
+    b.appendChild(btn('Trash (' + state.trash.length + ')', '', function () { go('trash'); }));
+
+    /* --- danger zone, kept at the very bottom and away from everything else --- */
+    b.appendChild(el('hr'));
+    b.appendChild(el('h3', { text: 'Delete' }));
+    b.appendChild(btn('Delete this list', 'red', function () {
+      if (state.lists.length <= 1) { alert('This is the only list, so it can\u2019t be deleted. Make a new list first.'); return; }
+      if (!confirm('Delete the list \u201c' + l.name + '\u201d?\n\nIt goes to the Trash, and you can restore it from there.')) return;
+      var at = state.lists.indexOf(l);
+      toTrash({ kind: 'list', list: clone(l), index: at });
+      state.lists.splice(at, 1);
+      state.activeId = state.lists[Math.max(0, at - 1)].id;
+      changed(); renderPanel();
+    }));
+  }
+
+  /* ---------- one item ---------- */
+  function itemView(b, l) {
+    var i = itemIndex(l, viewArg);
+    if (i < 0) return go('main');
+    var it = l.items[i];
+    $('ptitle').textContent = 'Item';
+    b.appendChild(el('label', { cls: 'f', text: 'What it says' }));
+    var tIn = el('input', { type: 'text', value: it.text });
+    tIn.oninput = function () { it.text = tIn.value; changed(); };
+    b.appendChild(tIn);
+
+    b.appendChild(el('h3', { text: 'Whose is it?' }));
+    var whoRow = el('div');
+    function whoBtn(code, label, bg, fg) {
+      return el('button', { cls: 'whobtn' + (it.who === code ? ' sel' : ''), text: label,
+        style: 'background:' + bg + ';color:' + fg, onclick: function () { it.who = code; changed(); renderPanel(); } });
+    }
+    whoRow.appendChild(whoBtn('', 'No badge (shared)', '#33406a', '#eee'));
+    WHO_ORDER.forEach(function (c) { whoRow.appendChild(whoBtn(c, c, WHO[c].bg, WHO[c].fg)); });
+    b.appendChild(whoRow);
+    b.appendChild(el('div', { cls: 'note', text: 'A = Abby, J = JR, S and N = the boys.' }));
+
+    b.appendChild(el('h3', { text: 'Options' }));
+    var showChk = el('input', { type: 'checkbox', checked: !it.hidden, onchange: function () { it.hidden = !showChk.checked; changed(); } });
+    b.appendChild(el('label', { cls: 'row' }, [showChk, el('span', { cls: 'sp', text: 'Show on the checklist (uncheck to hide it without deleting)' })]));
+    var onceChk = el('input', { type: 'checkbox', checked: !!it.once, onchange: function () { it.once = onceChk.checked; changed(); } });
+    b.appendChild(el('label', { cls: 'row' }, [onceChk, el('span', { cls: 'sp', text: 'One-time (goes away at the next reset once it\u2019s checked)' })]));
+
+    b.appendChild(el('div', { style: 'margin-top:16px' }, [btn('\u2195 Move this item', '', function () { go('move', it.id); })]));
+    b.appendChild(el('hr'));
+    b.appendChild(el('div', { style: 'margin-top:14px' }, [btn('Delete this item', 'red', function () {
+      if (!confirm('Delete \u201c' + it.text + '\u201d?\n\nIt goes to the Trash, and you can restore it from there.')) return;
+      var at = itemIndex(l, it.id);
+      toTrash({ kind: 'item', item: clone(it), listId: l.id, listName: l.name, index: at });
+      l.items.splice(at, 1);
+      changed(); go('main');
+    })]));
+  }
+
+  /* ---------- move: tap Move, then tap where it goes ---------- */
+  function moveView(b, l) {
+    var i = itemIndex(l, viewArg);
+    if (i < 0) return go('main');
+    var it = l.items[i];
+    $('ptitle').textContent = 'Moving: ' + it.text;
+    b.appendChild(el('div', { cls: 'note', style: 'font-size:1rem;color:#eee;margin-top:12px',
+      text: 'Tap the item that \u201c' + it.text + '\u201d should go above.' }));
+    b.appendChild(btn('Cancel', 'gray', function () { go('main'); }));
+    function place(beforeId) {
+      var from = itemIndex(l, it.id);
+      var moving = l.items.splice(from, 1)[0];
+      var to = beforeId ? itemIndex(l, beforeId) : l.items.length;
+      l.items.splice(to, 0, moving);
+      changed(); go('main');
+    }
+    l.items.forEach(function (x) {
+      if (x.id === it.id) {
+        b.appendChild(el('div', { cls: 'erow movingItem' }, [el('div', { cls: 'lbl', style: 'padding-left:12px' }, [badgeEl(x.who), x.text + '  (moving)'])]));
+        return;
+      }
+      b.appendChild(el('div', { cls: 'erow target', onclick: function () { place(x.id); } },
+        [el('div', { cls: 'lbl', style: 'padding-left:12px' }, [badgeEl(x.who), x.text])]));
+    });
+    b.appendChild(el('div', { style: 'margin-top:10px' }, [btn('Put it at the very bottom', 'green', function () { place(null); })]));
+  }
+
+  /* ---------- trash ---------- */
+  function toTrash(entry) {
+    entry.at = now();
+    state.trash.unshift(entry);
+    if (state.trash.length > 200) state.trash.length = 200;
+  }
+  function dateStr(ms) {
+    var d = new Date(ms), M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var h = d.getHours(), m = d.getMinutes();
+    return M[d.getMonth()] + ' ' + d.getDate() + ', ' + ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? 'am' : 'pm');
+  }
+  function trashView(b) {
+    $('ptitle').textContent = 'Trash';
+    b.appendChild(el('div', { cls: 'note', style: 'margin-top:12px', text: 'Deleted items and lists wait here until you empty the Trash.' }));
+    if (!state.trash.length) b.appendChild(el('div', { cls: 'note', text: 'The Trash is empty.' }));
+    state.trash.forEach(function (e, n) {
+      var label = e.kind === 'list'
+        ? el('div', { cls: 'sp' }, ['List: ' + e.list.name + ' (' + e.list.items.length + ' items)', el('small', { text: 'Deleted ' + dateStr(e.at) })])
+        : el('div', { cls: 'sp' }, [e.item.text, el('small', { text: 'From ' + e.listName + ', deleted ' + dateStr(e.at) })]);
+      b.appendChild(el('div', { cls: 'trashrow' }, [label, btn('Restore', 'green', function () { restoreTrash(n); })]));
+    });
+    if (state.trash.length) {
+      b.appendChild(el('hr'));
+      b.appendChild(el('div', { style: 'margin-top:14px' }, [btn('Empty the Trash', 'red', function () {
+        if (!confirm('Permanently delete everything in the Trash?\n\nThis can\u2019t be undone.')) return;
+        state.trash = []; save(); renderPanel();
+      })]));
+    }
+  }
+  function restoreTrash(n) {
+    var e = state.trash[n];
+    if (!e) return;
+    if (e.kind === 'list') {
+      var nl = e.list;
+      if (listById(nl.id)) nl.id = uid();
+      state.lists.splice(Math.min(e.index, state.lists.length), 0, nl);
+      state.lastReset[nl.id] = now();
+      state.activeId = nl.id;
+    } else {
+      var l = listById(e.listId) || activeList();
+      if (itemIndex(l, e.item.id) >= 0) e.item.id = uid();
+      e.item.done = 0;
+      l.items.splice(Math.min(e.index, l.items.length), 0, e.item);
+      state.activeId = l.id;
+    }
+    state.trash.splice(n, 1);
+    changed(); renderPanel();
+  }
+
+  /* ---------- backup ---------- */
+  var MARK = '----- BACKUP DATA: keep everything below this line to restore -----';
+  function backupText() {
+    var out = 'CHECKLIST BACKUP \u2013 ' + dateStr(now()) + '\n';
+    state.lists.forEach(function (l) {
+      out += '\n== ' + l.name + ' ==\n';
+      l.items.forEach(function (it) {
+        out += '- ' + (it.who ? '[' + it.who + '] ' : '') + it.text +
+               (it.once ? '  (one-time)' : '') + (it.hidden ? '  (hidden)' : '') + '\n';
+      });
+    });
+    var data = { app: 'checklist', v: 2, savedAt: now(), lists: state.lists, trash: state.trash };
+    return out + '\n\n' + MARK + '\n' + JSON.stringify(data);
+  }
+  function emailBackup() {
+    var d = new Date();
+    var subj = 'Checklist backup ' + (d.getMonth() + 1) + '-' + d.getDate() + '-' + d.getFullYear();
+    location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(backupText());
+  }
+  function backupView(b) {
+    $('ptitle').textContent = 'Backup';
+    b.appendChild(el('div', { cls: 'note', style: 'margin-top:12px', text: 'This is everything on every list. To save it: tap Select all, then Copy, and paste it into an email or a note.' }));
+    var ta = el('textarea', { readonly: 'readonly' });
+    ta.value = backupText();
+    b.appendChild(ta);
+    b.appendChild(el('div', null, [btn('Select all', '', function () {
+      ta.removeAttribute('readonly'); ta.focus(); ta.setSelectionRange(0, ta.value.length);
+    }), btn('\u2709 Email it instead', 'green', emailBackup)]));
+  }
+  function restoreView(b) {
+    $('ptitle').textContent = 'Restore from a backup';
+    b.appendChild(el('div', { cls: 'note', style: 'margin-top:12px', text: 'Paste a whole backup here (from the email), then tap Restore. This replaces all the lists on this iPad with the ones in the backup.' }));
+    var ta = el('textarea', { placeholder: 'Paste the backup here\u2026' });
+    b.appendChild(ta);
+    b.appendChild(btn('Restore', 'red', function () {
+      var txt = ta.value, at = txt.indexOf(MARK);
+      var body = at >= 0 ? txt.slice(at + MARK.length) : txt;
+      var s = body.indexOf('{'), e = body.lastIndexOf('}');
+      var data = null;
+      try { data = JSON.parse(body.slice(s, e + 1)); } catch (err) { data = null; }
+      if (!data || data.app !== 'checklist' || !data.lists || !data.lists.length) {
+        alert('That doesn\u2019t look like a whole checklist backup. Make sure you pasted everything, including the part below the BACKUP DATA line.');
+        return;
+      }
+      if (!confirm('Replace all the lists on this iPad with the ' + data.lists.length + ' list(s) in this backup?\n\nYour current lists will go to the Trash first.')) return;
+      for (var i = state.lists.length - 1; i >= 0; i--) toTrash({ kind: 'list', list: clone(state.lists[i]), index: 0 });
+      state.lists = data.lists;
+      if (data.trash) state.trash = state.trash.concat(data.trash).slice(0, 200);
+      state.lastReset = {}; state.slept = {};
+      for (var k = 0; k < state.lists.length; k++) state.lastReset[state.lists[k].id] = now();
+      state.activeId = state.lists[0].id;
+      changed(); go('main');
+      alert('Restored.');
+    }));
+  }
+
+  /* =========================================================
+     Start
+     ========================================================= */
+  render();
+  tick();
+  setInterval(tick, 2000);
+})();
 </script>
 </body>
-</html>   
+</html>
