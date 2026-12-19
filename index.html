@@ -110,6 +110,11 @@
          white-space: nowrap; display: inline-block; margin-top: 2px; }
   .tag.sw { color: #bfe3c0; border-color: #4f7a52; }
   .erow.hiddenItem { opacity: 0.55; }
+  .erow.planOff { opacity: 0.4; }
+  .tag.off { color: #e0c27a; border-color: #7a6a3f; }
+  .showing { font-size: 0.95rem; background: #24345f; border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
+  .showing b { color: #fff; }
+  .subed.planOff, .subswrow.planOff { opacity: 0.4; }
   .erow.hiddenItem .lbl { color: #8a93ae; text-decoration: line-through; }
   .erow .pen { -webkit-flex: none; flex: none; background: #0f3460; color: #cfd8f5; border: none; border-radius: 8px;
                width: 56px; height: 50px; font-size: 1.3rem; margin-left: 8px; }
@@ -1020,8 +1025,9 @@
         var swb = el('button', { cls: 'subsw' + (s.sw.length ? ' has' : '') + (open ? ' open' : ''),
           text: (names.length ? names.join(', ') : 'Every day') + (open ? ' \u25B4' : ' \u25BE'),
           onclick: function () { subSwOpen = open ? null : s.id; renderPanel(); } });
-        box.appendChild(el('div', { cls: 'subed' }, [cyc, sIn, x]));
-        box.appendChild(el('div', { cls: 'subswrow' }, [swb]));
+        var subOff = !itemOn(s, switchesFor(listDay(l, now())));
+        box.appendChild(el('div', { cls: 'subed' + (subOff ? ' planOff' : '') }, [cyc, sIn, x]));
+        box.appendChild(el('div', { cls: 'subswrow' + (subOff ? ' planOff' : '') }, [swb]));
         if (open) {
           var chips = el('div', { cls: 'subchips' });
           chips.appendChild(el('button', { cls: 'seg' + (!s.sw.length ? ' sel' : ''), text: 'Every day',
@@ -1091,10 +1097,18 @@
     /* --- the items --- */
     if (movingId && itemIndex(l, movingId) >= 0) return moveInto(b, l);
     movingId = null;
+    var ld = listDay(l, now()), lon = switchesFor(ld), dayName = DAYS[ld.dow];
+    var shownCount = 0;
+    l.items.forEach(function (it) { if (!it.hidden && itemOn(it, lon)) shownCount++; });
     b.appendChild(el('h3', { text: 'Items on ' + l.name }));
+    b.appendChild(el('div', { cls: 'showing' }, [
+      el('b', { text: shownCount + ' of ' + l.items.length }),
+      ' showing on ' + dayName + '\u2019s list (' + (l.planFor === 'today' ? 'today' : (ld.key === ymd(new Date()) ? 'this morning' : 'the next morning')) + '). Faded items aren\u2019t on it.'
+    ]));
     b.appendChild(el('div', { cls: 'note', text: 'Tap an item to edit it in the box on the left. \ud83d\udc41 hides or shows it. \u2195 Move, then tap where it should go.' }));
     if (!l.items.length) b.appendChild(el('div', { cls: 'note', text: 'No items yet.' }));
     l.items.forEach(function (it) {
+      var planOff = !itemOn(it, lon);
       var tags = [badgeEl(it.who), it.text];
       if (it.subs.length) tags.push(el('span', { cls: 'tag', text: it.subs.length + ' sub-items' }));
       swNames(it.sw).forEach(function (n) { tags.push(el('span', { cls: 'tag sw', text: n })); });
@@ -1105,7 +1119,7 @@
       var mv = el('button', { cls: 'mv', text: '\u2195 Move', onclick: function () { movingId = it.id; renderPanel(); } });
       var pen = el('button', { cls: 'pen eye' + (it.hidden ? ' off' : ''), text: '\ud83d\udc41',
         onclick: function () { it.hidden = !it.hidden; changed(); renderPanel(); } });
-      b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : '') + (it.id === editingId ? ' editing' : '') }, [mv, lbl, pen]));
+      b.appendChild(el('div', { cls: 'erow' + (it.hidden ? ' hiddenItem' : (planOff ? ' planOff' : '')) + (it.id === editingId ? ' editing' : '') }, [mv, lbl, pen]));
     });
 
   }
