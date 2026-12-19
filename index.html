@@ -64,8 +64,8 @@
   #sleep { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 100; display: none; }
 
   /* ---------- settings panel ---------- */
-  #scrim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 9; display: none; }
-  #panel { position: fixed; top: 0; bottom: 0; right: -100%; width: 50%; min-width: 360px; max-width: 100%; background: #16213e;
+  #scrim { position: fixed; left: 0; top: -50%; right: 0; bottom: -50%; background: rgba(0,0,0,0.6); z-index: 9; display: none; }
+  #panel { position: fixed; top: 0; bottom: 0; height: 100%; right: -100%; width: 50%; min-width: 360px; max-width: 100%; background: #16213e;
            transition: right 0.3s; z-index: 10; display: -webkit-flex; display: flex;
            -webkit-flex-direction: column; flex-direction: column; }
   #panel.open { right: 0; }
@@ -798,6 +798,13 @@
     return e;
   }
   function btn(text, cls, fn) { return el('button', { cls: 'pbtn ' + (cls || ''), text: text, onclick: fn }); }
+  function keepBtn(text, cls, fn, style) {
+    var b = el('button', { cls: cls, text: text, onclick: fn });
+    if (style) b.style.cssText = style;
+    b.addEventListener('touchstart', function (e) { e.preventDefault(); fn(); }, false);   // touch: no click follows
+    return b;
+  }
+  function onEnter(inp, fn) { inp.addEventListener('keydown', function (e) { if (e.keyCode === 13) { e.preventDefault(); fn(); } }, false); }
   function go(v, arg) { view = v; viewArg = arg || null; renderPanel(); if (v !== 'main') $('pbody').scrollTop = 0; }
   function changed() { save(); render(); }
 
@@ -807,6 +814,7 @@
     $('pbody').scrollTop = 0;
     $('scrim').style.display = 'block';
     $('panel').classList.add('open');
+    lockPage(true);
   }
   function closePanel() {
     if (!panelOpen) return;
@@ -814,16 +822,40 @@
     panelOpen = false; editingId = null; movingId = null;
     $('panel').classList.remove('open');
     $('scrim').style.display = 'none';
+    lockPage(false);
     lastTouch = now();
     render();
   }
+  var lockedY = 0;
+  function lockPage(on) {
+    var bs = document.body.style;
+    if (on) {
+      if (bs.position === 'fixed') return;
+      lockedY = window.pageYOffset || 0;
+      bs.position = 'fixed'; bs.top = (-lockedY) + 'px'; bs.left = '0'; bs.right = '0'; bs.width = '100%';
+    } else {
+      bs.position = ''; bs.top = ''; bs.left = ''; bs.right = ''; bs.width = '';
+      $('main').style.visibility = '';
+      window.scrollTo(0, lockedY);
+    }
+  }
+  // when the keyboard goes away, put the screen back where it belongs
+  document.addEventListener('focusout', function () {
+    if (!panelOpen) return;
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA')) window.scrollTo(0, 0);
+    }, 80);
+  }, false);
   $('gearBtn').onclick = function () { openPanel('main'); };
   $('planBtn').onclick = function () { openPanel('plan'); };
   $('doneBtn').onclick = function () {
     if (view === 'main' || view === 'plan') closePanel(); else go('main');
   };
 
-  function renderPanel() {
+  function renderPanel(focusKey) {
+    var ae = document.activeElement;
+    var fk = focusKey || (ae && ae.getAttribute && ae.getAttribute('data-k'));
     var b = $('pbody'), same = view === lastView;
     var keep = b.scrollTop, keepL = $('colL') ? $('colL').scrollTop : 0, keepR = $('colR') ? $('colR').scrollTop : 0;
     if (lastView === 'main' && view !== 'main') savedListScroll = keepR;
@@ -833,6 +865,7 @@
       else $('colR').scrollTop = savedListScroll;   // back from Move etc.: same spot in the list
     } else if (same) b.scrollTop = keep;
     lastView = view;
+    if (fk) { var n = document.querySelector('[data-k="' + fk + '"]'); if (n) n.focus(); }
   }
   function buildPanel(b) {
     var l = activeList();
@@ -840,12 +873,14 @@
     $('doneBtn').textContent = (view === 'main' || view === 'plan') ? 'Done' : 'Back';
     if (view === 'main') {
       $('panel').classList.add('wide');
+      $('main').style.visibility = 'hidden';
       b.className = 'two';
       var L = el('div', { cls: 'col', id: 'colL' }), R = el('div', { cls: 'col', id: 'colR' });
       b.appendChild(L); b.appendChild(R);
       return mainView(L, R, l);
     }
     $('panel').classList.remove('wide');
+    $('main').style.visibility = '';
     b.className = '';
     if (view === 'plan') return planView(b);
     if (view === 'move') return moveView(b, l);
@@ -874,8 +909,8 @@
         var sw = makeSwitch(inp.value);
         if (sw) onMade(sw); else renderPanel();
       }
-      inp.onkeydown = function (e) { if (e.keyCode === 13) { e.preventDefault(); finish(); } };
-      var ok = el('button', { cls: 'ok', text: '\u2713 Add', onclick: finish });
+      onEnter(inp, finish);
+      var ok = keepBtn('\u2713 Add', 'ok', finish);
       wrap.innerHTML = '';
       wrap.className = 'typein' + (small ? ' smallin' : '');
       wrap.appendChild(inp); wrap.appendChild(ok);
@@ -901,12 +936,13 @@
     var box = el('div', { id: 'editor', cls: editing ? 'isEdit' : '' });
     var head = el('h3', { text: editing ? 'Editing: ' + editing.text : 'Add an item' });
     box.appendChild(head);
-    var tIn = el('input', { type: 'text', value: cur.text, placeholder: 'New item\u2026' });
+    var tIn = el('input', { type: 'text', value: cur.text, placeholder: 'New item\u2026', 'data-k': editing ? 'edit-text' : 'add-text' });
     tIn.oninput = function () {
       cur.text = tIn.value;
       if (editing) { head.textContent = 'Editing: ' + editing.text; save(); render(); }
     };
     box.appendChild(tIn);
+    if (!editing) onEnter(tIn, function () { var bt = document.querySelectorAll('#editor .pbtn.green'); if (bt.length) bt[bt.length - 1].click(); });
     function pick(fn) { return function () { fn(); if (editing) changed(); renderPanel(); }; }
 
     var whoRow = el('div', { style: 'margin-top:8px' });
@@ -963,7 +999,7 @@
           s.who = order[(k + 1) % order.length]; changed(); renderPanel();
         } });
         if (WHO[s.who]) { cyc.style.background = WHO[s.who].bg; cyc.style.color = WHO[s.who].fg; }
-        var sIn = el('input', { type: 'text', value: s.text });
+        var sIn = el('input', { type: 'text', value: s.text, 'data-k': 'sub-' + s.id });
         sIn.oninput = function () { s.text = sIn.value; changed(); };
         var x = el('button', { cls: 'x', text: '\u00d7', onclick: function () {
           if (!confirm('Delete the sub-item \u201c' + s.text + '\u201d?\n\nIt goes to the Trash.')) return;
@@ -994,15 +1030,15 @@
           box.appendChild(chips);
         }
       });
-      var subIn = el('input', { type: 'text', placeholder: 'New sub-item\u2026' });
+      var subIn = el('input', { type: 'text', placeholder: 'New sub-item\u2026', 'data-k': 'sub-new' });
       var addSub = function () {
         var v = subIn.value.replace(/^\s+|\s+$/g, '');
         if (!v) { subIn.focus(); return; }
-        editing.subs.push(newSub(v)); changed(); renderPanel();
-        var again = document.querySelector('#editor input[placeholder="New sub-item\u2026"]');
-        if (again) again.focus();
+        editing.subs.push(newSub(v)); changed();
+        renderPanel('sub-new');   // the cursor stays in the empty box, ready for the next one
       };
-      box.appendChild(el('div', { cls: 'subed' }, [subIn, el('button', { cls: 'pbtn small', text: '+ Add', style: 'margin-left:8px', onclick: addSub })]));
+      onEnter(subIn, addSub);
+      box.appendChild(el('div', { cls: 'subed' }, [subIn, keepBtn('+ Add', 'pbtn small', addSub, 'margin-left:8px')]));
       box.appendChild(el('div', { cls: 'note', text: 'The round button sets a badge on a sub-item (tap to cycle). The button under each sub-item picks which days it shows: it only shows when \u201c' + editing.text + '\u201d shows and its own switch is on.' }));
 
       box.appendChild(el('div', { style: 'margin-top:6px' }, [
@@ -1023,12 +1059,12 @@
         it.who = draft.who; it.sw = draft.sw.slice(); it.nb = !!draft.nb && !!target;
         if (atTop) l.items.unshift(it); else l.items.push(it);
         draft = blankDraft();
-        changed(); renderPanel();
+        changed(); renderPanel('add-text');
       };
       box.appendChild(el('div', { cls: 'note', text: 'To add sub-items, add the item, then tap it in the list.' }));
       box.appendChild(el('div', { style: 'margin-top:6px' }, [
-        btn('+ Add to top', 'green', function () { add(true); }),
-        btn('+ Add to bottom', 'green', function () { add(false); })
+        keepBtn('+ Add to top', 'pbtn green', function () { add(true); }),
+        keepBtn('+ Add to bottom', 'pbtn green', function () { add(false); })
       ]));
     }
     L.appendChild(box);
