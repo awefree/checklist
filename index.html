@@ -69,6 +69,11 @@
            transition: right 0.3s; z-index: 10; display: -webkit-flex; display: flex;
            -webkit-flex-direction: column; flex-direction: column; }
   #panel.open { right: 0; }
+  #panel.wide { width: 100%; }
+  #pbody.two { display: -webkit-flex; display: flex; padding: 0; overflow: hidden; }
+  #pbody.two > .col { -webkit-flex: 1; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+                      padding: 6px 14px 60px; }
+  #colL { border-right: 1px solid #2a3558; background: #131c35; }
   #phead { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
            padding: 12px 14px; background: #0f1a33; border-bottom: 1px solid #2a3558; }
   #ptitle { -webkit-flex: 1; flex: 1; font-size: 1.15rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -244,6 +249,28 @@
     return st;
   }
 
+  function swKey(n) { return String(n || '').replace(/^\s+|\s+$/g, '').toLowerCase(); }
+  // Two switches with the same name become one (keeps the first, moves everything over to it).
+  function mergeSwitches(s) {
+    var keep = {}, map = {}, out = [], i, j, k;
+    for (i = 0; i < s.switches.length; i++) {
+      var sw = s.switches[i], kk = swKey(sw.name);
+      if (keep[kk]) map[sw.id] = keep[kk].id; else { keep[kk] = sw; out.push(sw); }
+    }
+    if (out.length === s.switches.length) return;
+    s.switches = out;
+    function fix(arr) {
+      var res = [];
+      for (var x = 0; x < arr.length; x++) { var id = map[arr[x]] || arr[x]; if (res.indexOf(id) < 0) res.push(id); }
+      return res;
+    }
+    for (i = 0; i < s.lists.length; i++) for (j = 0; j < s.lists[i].items.length; j++) {
+      var it = s.lists[i].items[j]; it.sw = fix(it.sw || []);
+    }
+    for (k in s.weekdays) if (s.weekdays.hasOwnProperty(k)) s.weekdays[k] = fix(s.weekdays[k]);
+    for (k in s.plans) if (s.plans.hasOwnProperty(k)) s.plans[k] = fix(s.plans[k]);
+  }
+
   // Fill in anything an older saved copy doesn't have yet.
   function normalize(s) {
     s.trash = s.trash || []; s.lastReset = s.lastReset || {}; s.slept = s.slept || {};
@@ -257,6 +284,7 @@
         it.subs = it.subs || []; it.sw = it.sw || []; it.nb = !!it.nb; it.who = it.who || '';
       }
     }
+    mergeSwitches(s);
     if (!s.aheadGuessed) {   // first time: night-before items on a "morning" list show on the "evening" list
       var m = null, e = null;
       for (var k = 0; k < s.lists.length; k++) {
@@ -275,14 +303,79 @@
     if (!s || !s.lists || !s.lists.length) return null;
     return normalize(s);
   }
+  /* Every save goes to two places. The quick storage (localStorage) is what the page reads first,
+     but in a home-screen app on older iPads it is written to the iPad lazily, so swiping the app
+     away can throw out recent changes. So each save is also written straight away to the iPad's
+     other storage (IndexedDB), and on start the newer of the two copies wins. */
   var state = readState();
   if (!state) { state = normalize(migrate()); }
-  save();
+  var loadedSavedAt = state.savedAt || 0;
+  var DB = null, dbOk = false, ready = false, dbTimer = null;
 
   function save() {
+    state.savedAt = now();
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { alert('Could not save on this iPad. Your last change may be lost.'); }
+    catch (e) { if (!dbOk) alert('Could not save on this iPad. Your last change may be lost.'); }
+    clearTimeout(dbTimer);
+    dbTimer = setTimeout(writeDB, 30);
   }
+  function writeDB() {
+    clearTimeout(dbTimer); dbTimer = null;
+    if (!ready || !DB || !dbOk) return;
+    try {
+      var tx = DB.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(JSON.stringify(state), 'state');
+    } catch (e) {}
+  }
+  function openDB(cb) {
+    var idb = null, done = false;
+    try { idb = window.indexedDB || window.webkitIndexedDB; } catch (e) {}
+    if (!idb) { cb(false); return; }
+    var to = setTimeout(function () { fin(false); }, 8000);
+    function fin(ok) { if (done) return; done = true; clearTimeout(to); cb(ok); }
+    try {
+      var req = idb.open('checklist', 1);
+      req.onupgradeneeded = function (e) { var db = e.target.result; if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv'); };
+      req.onsuccess = function (e) {
+        DB = e.target.result;
+        try {
+          var tx = DB.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put('ok', '_test');
+          tx.oncomplete = function () { fin(true); };
+          tx.onerror = tx.onabort = function () { fin(false); };
+        } catch (e2) { fin(false); }
+      };
+      req.onerror = req.onblocked = function () { fin(false); };
+    } catch (e) { fin(false); }
+  }
+  function readDB(cb) {
+    try {
+      var tx = DB.transaction('kv', 'readonly'), r = tx.objectStore('kv').get('state'), out = null;
+      r.onsuccess = function () { out = r.result || null; };
+      tx.oncomplete = function () { cb(out); };
+      tx.onerror = tx.onabort = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function startStorage(cb) {
+    openDB(function (ok) {
+      dbOk = ok;
+      if (!ok) { ready = true; cb(); return; }
+      readDB(function (txt) {
+        var blob = null;
+        try { blob = txt ? JSON.parse(txt) : null; } catch (e) { blob = null; }
+        if (blob && blob.lists && blob.lists.length && (blob.savedAt || 0) > loadedSavedAt) {
+          state = normalize(blob);   // the other storage has newer changes: use them
+          try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e2) {}
+        }
+        ready = true;
+        writeDB();
+        cb();
+      });
+    });
+  }
+  // write right away if the app is being hidden or closed
+  document.addEventListener('visibilitychange', function () { if (document.hidden) writeDB(); });
+  window.addEventListener('pagehide', writeDB);
 
   window.addEventListener('storage', function (e) {
     if (e.key !== KEY) return;
@@ -617,6 +710,7 @@
 
   var lastPlanKey = planDay(now()).key;
   function tick() {
+    if (!ready) return;
     var t = now();
     doResets(t);
     var pk = planDay(t).key;
@@ -649,16 +743,15 @@
   function blankDraft() { return { text: '', who: '', once: false, sw: [], nb: false }; }
 
   function startEditing(id) {
-    editReturnScroll = $('pbody').scrollTop;
     editingId = id;
     renderPanel();
-    $('pbody').scrollTop = 0;
+    if ($('colL')) $('colL').scrollTop = 0;
   }
   function stopEditing() {
     editingId = null;
     renderPanel();
-    $('pbody').scrollTop = editReturnScroll;
   }
+  var savedListScroll = 0;
 
   function el(tag, props, kids) {
     var e = document.createElement(tag), k;
@@ -680,21 +773,21 @@
     return e;
   }
   function btn(text, cls, fn) { return el('button', { cls: 'pbtn ' + (cls || ''), text: text, onclick: fn }); }
-  function go(v, arg) { view = v; viewArg = arg || null; renderPanel(); $('pbody').scrollTop = 0; }
+  function go(v, arg) { view = v; viewArg = arg || null; renderPanel(); if (v !== 'main') $('pbody').scrollTop = 0; }
   function changed() { save(); render(); }
 
   function openPanel(v) {
-    panelOpen = true; view = v || 'main'; lastView = view; editingId = null; advOpen = false;
+    panelOpen = true; view = v || 'main'; lastView = view; editingId = null; advOpen = false; savedListScroll = 0;
     renderPanel();
     $('pbody').scrollTop = 0;
     $('scrim').style.display = 'block';
-    $('panel').className = 'open';
+    $('panel').classList.add('open');
   }
   function closePanel() {
     if (!panelOpen) return;
     var a = document.activeElement; if (a && a.blur) a.blur();
     panelOpen = false; editingId = null;
-    $('panel').className = '';
+    $('panel').classList.remove('open');
     $('scrim').style.display = 'none';
     lastTouch = now();
     render();
@@ -706,15 +799,29 @@
   };
 
   function renderPanel() {
-    var b = $('pbody'), keepScroll = b.scrollTop, same = view === lastView;
+    var b = $('pbody'), same = view === lastView;
+    var keep = b.scrollTop, keepL = $('colL') ? $('colL').scrollTop : 0, keepR = $('colR') ? $('colR').scrollTop : 0;
+    if (lastView === 'main' && view !== 'main') savedListScroll = keepR;
     buildPanel(b);
-    if (same) b.scrollTop = keepScroll;
+    if (view === 'main') {
+      if (same) { $('colL').scrollTop = keepL; $('colR').scrollTop = keepR; }
+      else $('colR').scrollTop = savedListScroll;   // back from Move etc.: same spot in the list
+    } else if (same) b.scrollTop = keep;
     lastView = view;
   }
   function buildPanel(b) {
     var l = activeList();
     b.innerHTML = '';
     $('doneBtn').textContent = (view === 'main' || view === 'plan') ? 'Done' : 'Back';
+    if (view === 'main') {
+      $('panel').classList.add('wide');
+      b.className = 'two';
+      var L = el('div', { cls: 'col', id: 'colL' }), R = el('div', { cls: 'col', id: 'colR' });
+      b.appendChild(L); b.appendChild(R);
+      return mainView(L, R, l);
+    }
+    $('panel').classList.remove('wide');
+    b.className = '';
     if (view === 'plan') return planView(b);
     if (view === 'move') return moveView(b, l);
     if (view === 'backup') return backupView(b);
@@ -728,6 +835,12 @@
     if (!name) return null;
     name = name.replace(/^\s+|\s+$/g, '');
     if (!name) return null;
+    for (var i = 0; i < state.switches.length; i++) {
+      if (swKey(state.switches[i].name) === swKey(name)) {
+        alert('There\u2019s already a switch called \u201c' + state.switches[i].name + '\u201d, so that one is used.');
+        return state.switches[i];
+      }
+    }
     var s = { id: uid(), name: name };
     state.switches.push(s);
     save();
@@ -740,7 +853,7 @@
     return out;
   }
 
-  function mainView(b, l) {
+  function mainView(L, b, l) {
     $('ptitle').textContent = 'Settings: ' + l.name;
 
     /* --- add / edit box at the top --- */
@@ -785,7 +898,8 @@
     });
     swRow.appendChild(el('button', { cls: 'seg', text: '+ New switch', onclick: function () {
       var s = newSwitchPrompt(); if (!s) return;
-      cur.sw.push(s.id); if (editing) changed(); renderPanel();
+      if (cur.sw.indexOf(s.id) < 0) cur.sw.push(s.id);
+      if (editing) changed(); renderPanel();
     } }));
     box.appendChild(swRow);
     box.appendChild(el('div', { cls: 'note', text: cur.sw.length
@@ -857,11 +971,11 @@
         btn('+ Add to bottom', 'green', function () { add(false); })
       ]));
     }
-    b.appendChild(box);
+    L.appendChild(box);
 
     /* --- the items --- */
-    b.appendChild(el('h3', { text: 'Items' }));
-    b.appendChild(el('div', { cls: 'note', text: 'Tap an item to hide or show it. \u270e edits it in the box above. \u2195 Move, then tap where it should go.' }));
+    b.appendChild(el('h3', { text: 'Items on ' + l.name }));
+    b.appendChild(el('div', { cls: 'note', text: 'Tap an item to hide or show it. \u270e edits it in the box on the left. \u2195 Move, then tap where it should go.' }));
     if (!l.items.length) b.appendChild(el('div', { cls: 'note', text: 'No items yet.' }));
     l.items.forEach(function (it) {
       var tags = [badgeEl(it.who), it.text];
@@ -953,6 +1067,16 @@
       alert('Made \u201c' + c.name + '\u201d. It won\u2019t come up on its own until you turn that on under Timing.');
     }));
 
+    /* --- saving & updates --- */
+    b.appendChild(el('h3', { text: 'Saving & updates' }));
+    b.appendChild(el('div', { cls: 'note', style: dbOk ? '' : 'color:#ffb4a8',
+      text: dbOk ? 'Extra-safe saving is on: changes are saved right away, even if the app gets closed.'
+                 : 'Extra-safe saving is OFF on this iPad. Don\u2019t swipe the app closed right after making changes, and make backups often.' }));
+    b.appendChild(btn('\u21bb Reload page (gets updates)', '', function () {
+      writeDB();
+      setTimeout(function () { location.reload(); }, 400);
+    }));
+
     /* --- backup & trash --- */
     b.appendChild(el('h3', { text: 'Backup & Trash' }));
     b.appendChild(btn('Show backup text', 'green', function () { go('backup'); }));
@@ -1026,7 +1150,11 @@
         el('div', { cls: 'sp', text: s.name }),
         btn('Rename', 'small', function () {
           var n = prompt('New name for \u201c' + s.name + '\u201d:', s.name);
-          if (n && n.replace(/\s/g, '')) { s.name = n.replace(/^\s+|\s+$/g, ''); changed(); renderPanel(); }
+          if (!n || !n.replace(/\s/g, '')) return;
+          for (var i = 0; i < state.switches.length; i++) {
+            if (state.switches[i] !== s && swKey(state.switches[i].name) === swKey(n)) { alert('There\u2019s already a switch with that name.'); return; }
+          }
+          s.name = n.replace(/^\s+|\s+$/g, ''); changed(); renderPanel();
         }),
         btn('Delete', 'small red', function () {
           if (!confirm('Delete the switch \u201c' + s.name + '\u201d?\n\nItems on it will show every day again (unless they\u2019re on another switch).')) return;
@@ -1203,7 +1331,11 @@
      Start
      ========================================================= */
   render();
-  tick();
+  startStorage(function () {
+    var has = null; try { has = localStorage.getItem(KEY); } catch (e) {}
+    if (!has) save();
+    render(); if (panelOpen) renderPanel(); tick();
+  });
   setInterval(tick, 2000);
 })();
 </script>
