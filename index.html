@@ -26,9 +26,9 @@
   /* ---------- the checklist ---------- */
   #main { padding: 14px 20px 120px; max-width: 760px; margin: 0 auto; }
   #title { text-align: center; margin: 0.3em 0 0.5em; font-weight: bold; }
-  #items.two-col { -webkit-column-count: 2; column-count: 2; -webkit-column-gap: 24px; column-gap: 24px; }
-  #items.two-col .group { display: inline-block; width: 100%; -webkit-column-break-inside: avoid; break-inside: avoid; }
-  #items.two-col .aheadHead { -webkit-column-span: all; column-span: all; }
+  #items.two-col { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 24px; }
+  #items.two-col .group.span, #items.two-col .aheadHead { grid-column: 1 / -1; }
+  #items.two-col .subgrid { display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 24px; }
   .group { }
   .item { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
           cursor: pointer; touch-action: manipulation; color: #ff3b30; padding: 0.12em 0.15em; border-radius: 8px;
@@ -630,15 +630,21 @@
     if (!hasSubs) d.onclick = function () { toggle(src, it.id, null); };
     g.appendChild(d);
     if (hasSubs) {
+      var holder = g;
+      if (l.twoCol) {   // an item with sub-items spans both columns, its sub-items in two columns underneath
+        g.className = 'group span';
+        holder = document.createElement('div'); holder.className = 'subgrid'; g.appendChild(holder);
+      }
+      var lastRow = l.twoCol ? subs.length - (subs.length % 2 || 2) : subs.length - 1;
       subs.forEach(function (s, idx) {
         var r = document.createElement('div');
         r.className = 'item sub' + (s.done ? ' checked' : '');
-        r.style.margin = (l.space * 0.3) + 'em 0 ' + (idx === subs.length - 1 ? (l.space * 0.5) + 'em' : '0') + ' 1.6em';
+        r.style.margin = (l.space * 0.3) + 'em 0 ' + (idx >= lastRow ? (l.space * 0.5) + 'em' : '0') + ' 1.6em';
         var sb = document.createElement('span'); sb.className = 'box'; r.appendChild(sb);
         var bb = badgeEl(s.who); if (bb) r.appendChild(bb);
         var st = document.createElement('span'); st.className = 'txt'; st.textContent = s.text; r.appendChild(st);
         r.onclick = function () { toggle(src, it.id, s.id); };
-        g.appendChild(r);
+        holder.appendChild(r);
       });
     }
     return g;
